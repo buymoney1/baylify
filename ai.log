@@ -1,0 +1,13 @@
+AI generation produced no valid program; falling back to the algorithm.
+✔ quota: free status flips only after a successful build; a failed build consumes nothing (47341.4078ms)
+✔ quota: subscriber status reports monthly used/remaining and a failed build does not count (30763.0803ms)
+AI generation produced no valid program; falling back to the algorithm.
+✔ AI: models that fail the probe are skipped before the real request (25847.4286ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 150908.8282

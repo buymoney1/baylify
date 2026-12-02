@@ -1,0 +1,1422 @@
+// ROOFORM — Prisma 6.19.3 / MongoDB Atlas
+// File: prisma/schema.prisma
+// IMPORTANT:
+// - MongoDB uses ObjectId and `prisma db push` (not SQL migrations).
+// - Review Auth.js adapter compatibility with the exact installed adapter version.
+// - Exercise media from Gym visual requires a separate commercial license.
+// - No nutrition, calorie tracking, AI coach, or food models are included in this release.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  PREFER_NOT_TO_SAY
+}
+
+enum ThemeMode {
+  LIGHT
+  DARK
+  SYSTEM
+}
+
+enum TrainingType {
+  BODYBUILDING
+  CALISTHENICS
+  HYBRID
+}
+
+enum FitnessGoal {
+  MUSCLE_GAIN
+  FAT_LOSS
+  STRENGTH
+  GENERAL_FITNESS
+  SKILL_DEVELOPMENT
+  MAINTENANCE
+  ENDURANCE
+  PERFORMANCE
+}
+
+enum OnboardingStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum ImportStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum ExperienceLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum TrainingLocation {
+  GYM
+  HOME
+  OUTDOOR
+  MIXED
+}
+
+enum SplitType {
+  AUTO
+  FULL_BODY
+  UPPER_LOWER
+  PUSH_PULL_LEGS
+  BRO_SPLIT
+  CUSTOM
+  SKILL_BASED
+}
+
+enum ActivityLevel {
+  SEDENTARY
+  LIGHT
+  MODERATE
+  HIGH
+  VERY_HIGH
+}
+
+enum PainArea {
+  NECK
+  SHOULDER
+  CHEST
+  ELBOW
+  WRIST
+  UPPER_BACK
+  LOWER_BACK
+  HIP
+  KNEE
+  ANKLE
+  FOOT
+  OTHER
+}
+
+enum EquipmentType {
+  BODYWEIGHT
+  PULL_UP_BAR
+  PARALLEL_BARS
+  RINGS
+  BENCH_FLAT
+  BENCH_ADJUSTABLE
+  BARBELL
+  DUMBBELL
+  KETTLEBELL
+  CABLE
+  MACHINE
+  SMITH_MACHINE
+  RESISTANCE_BAND
+  WEIGHTED_BELT
+  DIP_BELT
+  BOX
+  STEP
+  MAT
+  OTHER
+}
+
+enum MuscleGroup {
+  CHEST
+  UPPER_CHEST
+  LOWER_CHEST
+  BACK
+  LATS
+  UPPER_BACK
+  LOWER_BACK
+  TRAPS
+  SHOULDERS
+  FRONT_DELTS
+  SIDE_DELTS
+  REAR_DELTS
+  BICEPS
+  TRICEPS
+  FOREARMS
+  QUADRICEPS
+  HAMSTRINGS
+  GLUTES
+  CALVES
+  ABS
+  OBLIQUES
+  HIP_FLEXORS
+  ADDUCTORS
+  ABDUCTORS
+  SERRATUS
+  FULL_BODY
+}
+
+enum ExerciseCategory {
+  STRENGTH
+  CALISTHENICS
+  SKILL
+  PLYOMETRIC
+  CARDIO
+  MOBILITY
+  STRETCH
+  WARMUP
+  REHAB
+  OTHER
+}
+
+enum ExerciseMechanic {
+  COMPOUND
+  ISOLATION
+  STATIC_HOLD
+  DYNAMIC
+}
+
+enum ForceType {
+  PUSH
+  PULL
+  STATIC
+  ROTATIONAL
+  LOCOMOTION
+  MIXED
+}
+
+enum ExerciseDifficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum ExerciseSource {
+  HASANEYELDRM
+  ADMIN_CREATED
+  USER_CREATED
+  OTHER_IMPORT
+}
+
+enum MediaLicenseStatus {
+  NOT_REVIEWED
+  ATTRIBUTION_REQUIRED
+  COMMERCIAL_LICENSE_REQUIRED
+  LICENSED
+  ORIGINAL
+  DO_NOT_USE
+}
+
+enum ProgramStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+enum ProgramGenerationStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+}
+
+enum WorkoutSessionStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  SKIPPED
+  CANCELLED
+}
+
+enum SetType {
+  WARMUP
+  NORMAL
+  DROP
+  REST_PAUSE
+  AMRAP
+  FAILURE
+  HOLD
+}
+
+enum WeightUnit {
+  KG
+  LB
+}
+
+enum TimerStatus {
+  IDLE
+  RUNNING
+  PAUSED
+  COMPLETED
+  SKIPPED
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  EXPIRED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  CANCELLED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum PaymentGateway {
+  ZIBAL
+  ZARINPAL
+  IDPAY
+  MANUAL
+  OTHER
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_FOR_USER
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum SkillStatus {
+  NOT_STARTED
+  LEARNING
+  ACHIEVED
+  MAINTAINING
+}
+
+enum AdminAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  SUSPEND_USER
+  REFUND
+  CHANGE_ROLE
+  OTHER
+}
+
+enum NotificationType {
+  WORKOUT_REMINDER
+  PROGRAM_READY
+  SUBSCRIPTION
+  SYSTEM
+  SUPPORT
+  ACHIEVEMENT
+}
+
+model User {
+  id              String     @id @default(auto()) @map("_id") @db.ObjectId
+  name            String?
+  email           String?    @unique
+  emailVerified   DateTime?
+  image           String?
+  phone           String?    @unique
+  phoneVerifiedAt DateTime?
+  passwordHash    String?
+  status          UserStatus @default(ACTIVE)
+  isOnboarded     Boolean    @default(false)
+  onboardingStep  String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  lastLoginAt     DateTime?
+
+  accounts        Account[]
+  sessions        Session[]
+  profile         UserProfile?
+  preferences     UserPreference?
+  onboarding      OnboardingResponse[]
+  equipment       UserEquipment[]
+  injuries        UserInjury[]
+  muscleFocus     UserMuscleFocus[]
+  programs        WorkoutProgram[]
+  sessionsLog     WorkoutSession[]
+  restTimerState   RestTimerState?
+  bodyMetrics     BodyMetric[]
+  skillProgress   UserSkillProgress[]
+  subscriptions   UserSubscription[]
+  payments        PaymentTransaction[]
+  tickets         SupportTicket[]
+  notifications   UserNotification[]
+  roles           UserRole[]
+  createdExercises Exercise[] @relation("ExerciseCreator")
+  exerciseSettings ExerciseSetting[]
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
+
+model Account {
+  id                String  @id @default(auto()) @map("_id") @db.ObjectId
+  userId            String  @db.ObjectId
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id])
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  sessionToken String   @unique
+  userId       String   @db.ObjectId
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model UserProfile {
+  id                 String          @id @default(auto()) @map("_id") @db.ObjectId
+  userId             String          @unique @db.ObjectId
+  gender             Gender?
+  birthDate          DateTime?
+  ageAtOnboarding    Int?
+  heightCm           Float?
+  currentWeightKg    Float?
+  targetWeightKg     Float?
+  goal               FitnessGoal?
+  trainingType       TrainingType?
+  experienceLevel    ExperienceLevel?
+  trainingLocation   TrainingLocation?
+  sessionsPerWeek    Int?
+  sessionDurationMin Int?
+  activityLevel      ActivityLevel?
+  preferredSplit     SplitType       @default(AUTO)
+  cardioPreference   String?
+  notes              String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  user               User            @relation(fields: [userId], references: [id])
+
+  @@index([goal, trainingType])
+}
+
+model UserPreference {
+  id                    String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId                String    @unique @db.ObjectId
+  theme                 ThemeMode @default(LIGHT)
+  locale                String    @default("fa")
+  weightUnit            String    @default("KG")
+  distanceUnit          String    @default("KM")
+  workoutReminder       Boolean   @default(false)
+  reminderTime          String?
+  restTimerSound        Boolean   @default(true)
+  restTimerVibration    Boolean   @default(true)
+  restTimerAutoStart    Boolean   @default(true)
+  compactExerciseList   Boolean   @default(false)
+  showExerciseAnimation Boolean   @default(true)
+  /// IANA timezone (e.g. "Asia/Tehran"). When null, the server's local
+  /// calendar is used. Drives session scheduling and "today" calculations.
+  timeZone              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id])
+}
+
+model OnboardingResponse {
+  id          String           @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String           @db.ObjectId
+  version     Int              @default(1)
+  status      OnboardingStatus @default(IN_PROGRESS)
+  lastStep    Int              @default(0)
+  answers     Json
+  completedAt DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  user        User             @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([userId, status])
+}
+
+model OtpCode {
+  id         String    @id @default(auto()) @map("_id") @db.ObjectId
+  phone      String
+  codeHash   String
+  purpose    String    @default("login")
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+  @@index([phone, purpose, createdAt])
+}
+
+model UserEquipment {
+  id          String        @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String        @db.ObjectId
+  equipment   EquipmentType
+  quantity    Int           @default(1)
+  notes       String?
+  user        User          @relation(fields: [userId], references: [id])
+
+  @@unique([userId, equipment])
+  @@index([equipment])
+}
+
+model UserInjury {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String    @db.ObjectId
+  area        PainArea
+  side        String?
+  severity    Int?
+  description String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  user        User      @relation(fields: [userId], references: [id])
+
+  @@index([userId, isActive])
+}
+
+model UserMuscleFocus {
+  id        String      @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String      @db.ObjectId
+  muscle    MuscleGroup
+  priority  Int         @default(1)
+  user      User        @relation(fields: [userId], references: [id])
+
+  @@unique([userId, muscle])
+  @@index([userId, priority])
+}
+
+model Exercise {
+  id                   String             @id @default(auto()) @map("_id") @db.ObjectId
+  source               ExerciseSource     @default(HASANEYELDRM)
+  sourceExerciseId     String?
+  sourceRecordKey      String             @unique
+  slug                 String             @unique
+  name                 String
+  nameFa               String?
+  aliases              String[]
+  description          String?
+  category             ExerciseCategory   @default(STRENGTH)
+  sourceCategory       String?
+  bodyPart             String?
+  targetRaw             String?
+  muscleGroupRaw        String?
+  primaryMuscles       MuscleGroup[]
+  secondaryMuscles     MuscleGroup[]
+  equipment            EquipmentType[]
+  sourceEquipment      String?
+  mechanic             ExerciseMechanic?
+  forceType            ForceType?
+  difficulty           ExerciseDifficulty?
+  isBodyweight         Boolean            @default(false)
+  isUnilateral         Boolean            @default(false)
+  isCalisthenics       Boolean            @default(false)
+  calisthenicsTags     String[]           @default([])
+  searchText           String?
+  isSkillExercise      Boolean            @default(false)
+  isCompound           Boolean            @default(false)
+  instructions         Json?
+  instructionSteps     Json?
+  imageUrl             String?
+  gifUrl               String?
+  mediaId              String?
+  mediaAttribution     String?
+  mediaLicenseStatus   MediaLicenseStatus @default(NOT_REVIEWED)
+  mediaLicenseNotes    String?
+  defaultRestSeconds   Int                @default(90)
+  defaultSets          Int?
+  defaultRepMin        Int?
+  defaultRepMax        Int?
+  defaultHoldSeconds   Int?
+  tempo                String?
+  isActive             Boolean            @default(true)
+  isApproved           Boolean            @default(true)
+  createdById          String?            @db.ObjectId
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  creator              User?              @relation("ExerciseCreator", fields: [createdById], references: [id])
+  programItems         ProgramExercise[]
+  sessionExercises     SessionExercise[]
+  skillStages          SkillStage[]
+  substitutionsFrom   ExerciseSubstitution[] @relation("SubstitutionFrom")
+  substitutionsTo     ExerciseSubstitution[] @relation("SubstitutionTo")
+
+  @@index([category, isActive, isApproved])
+  @@index([isBodyweight, isCalisthenics])
+  @@index([primaryMuscles])
+  @@index([equipment])
+  @@index([name])
+}
+
+model ExerciseSubstitution {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  fromExerciseId    String   @db.ObjectId
+  toExerciseId      String   @db.ObjectId
+  reason            String?
+  equipmentRequired EquipmentType[]
+  fromExercise      Exercise @relation("SubstitutionFrom", fields: [fromExerciseId], references: [id])
+  toExercise        Exercise @relation("SubstitutionTo", fields: [toExerciseId], references: [id])
+
+  @@unique([fromExerciseId, toExerciseId])
+  @@index([fromExerciseId])
+}
+
+model Skill {
+  id             String        @id @default(auto()) @map("_id") @db.ObjectId
+  slug           String        @unique
+  name           String
+  nameFa         String
+  description    String?
+  category       String
+  difficulty     ExerciseDifficulty @default(INTERMEDIATE)
+  prerequisiteNotes String[]          // ← تغییر نام از prerequisites به prerequisiteNotes
+  isActive       Boolean       @default(true)
+  sortOrder      Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  stages         SkillStage[]
+  userProgress   UserSkillProgress[]
+  prerequisites  SkillPrerequisite[] @relation("SkillNeeds")
+  requiredBy     SkillPrerequisite[] @relation("SkillRequiredBy")
+
+  @@index([category, isActive, sortOrder])
+}
+
+model SkillStage {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  skillId           String   @db.ObjectId
+  exerciseId        String   @db.ObjectId
+  stageOrder        Int
+  title             String
+  titleFa           String
+  targetHoldSeconds Int?
+  targetReps        Int?
+  targetSets        Int      @default(3)
+  restSeconds       Int      @default(90)
+  coachingNotes     String?
+  skill             Skill    @relation(fields: [skillId], references: [id])
+  exercise          Exercise @relation(fields: [exerciseId], references: [id])
+
+  @@unique([skillId, stageOrder])
+  @@index([exerciseId])
+}
+
+model SkillPrerequisite {
+  id                    String @id @default(auto()) @map("_id") @db.ObjectId
+  skillId               String @db.ObjectId
+  prerequisiteSkillId   String @db.ObjectId
+  requiredStageOrder    Int    @default(1)
+  skill                 Skill  @relation("SkillNeeds", fields: [skillId], references: [id])
+  prerequisiteSkill     Skill  @relation("SkillRequiredBy", fields: [prerequisiteSkillId], references: [id])
+
+  @@unique([skillId, prerequisiteSkillId])
+  @@index([prerequisiteSkillId])
+}
+
+model UserSkillProgress {
+  id                 String      @id @default(auto()) @map("_id") @db.ObjectId
+  userId             String      @db.ObjectId
+  skillId            String      @db.ObjectId
+  status             SkillStatus @default(NOT_STARTED)
+  currentStage       Int         @default(1)
+  bestHoldSeconds    Int?
+  bestReps           Int?
+  lastPracticedAt    DateTime?
+  achievedAt         DateTime?
+  notes              String?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  user               User        @relation(fields: [userId], references: [id])
+  skill              Skill       @relation(fields: [skillId], references: [id])
+
+  @@unique([userId, skillId])
+  @@index([userId, status])
+}
+
+model WorkoutProgram {
+  id                 String        @id @default(auto()) @map("_id") @db.ObjectId
+  userId             String        @db.ObjectId
+  title              String
+  trainingType       TrainingType
+  goal               FitnessGoal
+  status             ProgramStatus @default(DRAFT)
+  currentVersion     Int           @default(1)
+  startDate          DateTime?
+  endDate            DateTime?
+  sessionsPerWeek    Int
+  splitType          SplitType
+  generationStatus   ProgramGenerationStatus @default(PENDING)
+  generationNotes    String?
+  /// Where this program came from: "ALGORITHM" for the deterministic engine or
+  /// "AI:<model>" when generated by the LLM planner (falls back to ALGORITHM).
+  generationSource   String?
+  sourceOnboardingId String?       @db.ObjectId
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  user               User          @relation(fields: [userId], references: [id])
+  versions           ProgramVersion[]
+  cycles             TrainingCycle[]
+  workoutSessions    WorkoutSession[]
+
+  @@index([userId, status, createdAt])
+  @@index([userId, trainingType])
+}
+
+model ProgramVersion {
+  id              String         @id @default(auto()) @map("_id") @db.ObjectId
+  programId       String         @db.ObjectId
+  version         Int
+  summary         String?
+  changeReason    String?
+  generationData  Json?
+  isCurrent       Boolean        @default(false)
+  createdAt       DateTime       @default(now())
+  program         WorkoutProgram @relation(fields: [programId], references: [id])
+  days            WorkoutDay[]
+
+  @@unique([programId, version])
+  @@index([programId, isCurrent])
+}
+
+model TrainingCycle {
+  id            String         @id @default(auto()) @map("_id") @db.ObjectId
+  programId     String         @db.ObjectId
+  title         String
+  cycleNumber   Int
+  durationWeeks Int            @default(4)
+  deloadWeek    Int?
+  startDate     DateTime?
+  endDate       DateTime?
+  notes         String?
+  program       WorkoutProgram @relation(fields: [programId], references: [id])
+
+  @@unique([programId, cycleNumber])
+}
+
+model WorkoutDay {
+  id              String         @id @default(auto()) @map("_id") @db.ObjectId
+  programVersionId String        @db.ObjectId
+  dayNumber       Int
+  /// Training weekday (Persian week: 0 = Saturday … 6 = Friday). Single source
+  /// of truth for which calendar day this session runs on.
+  weekday         Int?
+  title           String
+  titleFa         String?
+  focus           String?
+  estimatedMinutes Int?
+  isRestDay       Boolean        @default(false)
+  notes           String?
+  /// Short, personalized Persian coaching note for this specific day,
+  /// written by the AI planner (or omitted for the algorithmic engine).
+  dailyNoteFa     String?
+  programVersion  ProgramVersion @relation(fields: [programVersionId], references: [id])
+  exercises       ProgramExercise[]
+
+  @@unique([programVersionId, dayNumber])
+  @@index([programVersionId])
+}
+
+model ProgramExercise {
+  id                 String      @id @default(auto()) @map("_id") @db.ObjectId
+  workoutDayId       String      @db.ObjectId
+  exerciseId         String      @db.ObjectId
+  order              Int
+  sets               Int         @default(3)
+  repMin             Int?
+  repMax             Int?
+  holdSeconds        Int?
+  rirTarget           Int?
+  rpeTarget           Float?
+  restSeconds        Int         @default(90)
+  tempo              String?
+  setType             SetType     @default(NORMAL)
+  progressionRule    Json?
+  coachingNotes      String?
+  isOptional         Boolean     @default(false)
+  workoutDay         WorkoutDay  @relation(fields: [workoutDayId], references: [id])
+  exercise           Exercise    @relation(fields: [exerciseId], references: [id])
+  settings           ExerciseSetting[]
+
+  @@unique([workoutDayId, order])
+  @@index([exerciseId])
+}
+
+/// Per-user, per-program-exercise settings and notes opened from the program
+/// page (warm-up set count, rest override, weight unit, and a private note).
+/// Scoped to a single ProgramExercise so it never affects other programs or
+/// other exercises.
+model ExerciseSetting {
+  id                   String      @id @default(auto()) @map("_id") @db.ObjectId
+  userId               String      @db.ObjectId
+  programExerciseId    String      @db.ObjectId
+  exerciseId           String      @db.ObjectId
+  exerciseNameSnapshot String?
+  restSeconds          Int?
+  weightUnit           WeightUnit  @default(KG)
+  note                 String?
+  warmupSets           Int         @default(0)
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+  user                 User        @relation(fields: [userId], references: [id])
+  programExercise      ProgramExercise @relation(fields: [programExerciseId], references: [id])
+
+  @@unique([userId, programExerciseId])
+  @@index([userId, exerciseId])
+}
+
+model WorkoutSession {
+  id                 String              @id @default(auto()) @map("_id") @db.ObjectId
+  userId             String              @db.ObjectId
+  programId          String?             @db.ObjectId
+  programVersion     Int?
+  workoutDayId       String?             @db.ObjectId
+  title              String
+  status             WorkoutSessionStatus @default(PLANNED)
+  scheduledAt        DateTime?
+  startedAt          DateTime?
+  completedAt        DateTime?
+  durationSeconds    Int?
+  /// True when the session was finished before all target sets were completed.
+  endedEarly         Boolean             @default(false)
+  /// Marks rows created by an in-flight reschedule run. Non-null only while a
+  /// reschedule is running; cleared on success, so any leftover tagged future
+  /// PLANNED row means a previous run crashed and can be safely cleaned up.
+  scheduleRunId      String?
+  notes              String?
+  perceivedDifficulty Int?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  user               User                @relation(fields: [userId], references: [id])
+  program             WorkoutProgram?     @relation(fields: [programId], references: [id])
+  exercises           SessionExercise[]
+
+  @@index([userId, scheduledAt])
+  @@index([userId, status, createdAt])
+  @@index([programId, status, scheduleRunId])
+}
+
+model SessionExercise {
+  id                 String         @id @default(auto()) @map("_id") @db.ObjectId
+  sessionId          String         @db.ObjectId
+  exerciseId         String         @db.ObjectId
+  order              Int
+  exerciseNameSnapshot String
+  targetSets         Int?
+  targetRepMin       Int?
+  targetRepMax       Int?
+  restSeconds        Int
+  notes              String?
+  session            WorkoutSession @relation(fields: [sessionId], references: [id])
+  exercise           Exercise       @relation(fields: [exerciseId], references: [id])
+  sets               SetLog[]
+
+  @@unique([sessionId, order])
+  @@index([exerciseId])
+}
+
+model SetLog {
+  id                 String          @id @default(auto()) @map("_id") @db.ObjectId
+  sessionExerciseId  String          @db.ObjectId
+  setNumber          Int
+  setType            SetType         @default(NORMAL)
+  weightKg           Float?
+  reps               Int?
+  holdSeconds        Int?
+  rir                Int?
+  rpe                Float?
+  isCompleted        Boolean         @default(false)
+  completedAt        DateTime?
+  restSecondsUsed    Int?
+  notes              String?
+  sessionExercise    SessionExercise @relation(fields: [sessionExerciseId], references: [id])
+
+  @@unique([sessionExerciseId, setNumber])
+  @@index([sessionExerciseId, isCompleted])
+}
+
+/// One row per consumed AI program-generation quota slot. Dedupe keys are
+/// unique so concurrent requests can never exceed the free/subscription limits:
+///  - FREE: one per phone, forever (`free:<phone>`).
+///  - SUBSCRIPTION: two per calendar month per user (`sub:<userId>:<month>:<slot>`).
+model AiProgramUsage {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  phone     String
+  /// Calendar month bucket in the user's timezone, e.g. "2026-12".
+  month     String
+  kind      String
+  slot      Int
+  model     String?
+  dedupeKey String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([userId, month])
+  @@index([phone])
+}
+
+model RestTimerState {
+  id                String      @id @default(auto()) @map("_id") @db.ObjectId
+  userId            String      @unique @db.ObjectId
+  sessionId         String?     @db.ObjectId
+  sessionExerciseId String?     @db.ObjectId
+  status            TimerStatus @default(IDLE)
+  durationSeconds   Int         @default(90)
+  remainingSeconds  Int?
+  startedAt         DateTime?
+  endsAt            DateTime?
+  pausedAt          DateTime?
+  updatedAt         DateTime    @updatedAt
+  user              User        @relation(fields: [userId], references: [id])
+
+  @@index([status, endsAt])
+}
+
+model BodyMetric {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId         String   @db.ObjectId
+  measuredAt     DateTime @default(now())
+  weightKg       Float?
+  bodyFatPercent Float?
+  chestCm        Float?
+  waistCm        Float?
+  hipCm          Float?
+  leftArmCm      Float?
+  rightArmCm     Float?
+  leftThighCm    Float?
+  rightThighCm   Float?
+  leftCalfCm     Float?
+  rightCalfCm    Float?
+  notes          String?
+  user           User     @relation(fields: [userId], references: [id])
+
+  @@index([userId, measuredAt])
+}
+
+model SubscriptionPlan {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  code            String   @unique
+  title           String
+  durationDays    Int
+  priceToman      Int
+  isActive        Boolean  @default(true)
+  sortOrder       Int      @default(0)
+  features        String[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  subscriptions   UserSubscription[]
+
+  @@index([isActive, sortOrder])
+}
+
+model UserSubscription {
+  id          String             @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String             @db.ObjectId
+  planId      String             @db.ObjectId
+  status      SubscriptionStatus @default(ACTIVE)
+  startsAt    DateTime
+  expiresAt   DateTime
+  daysGranted Int
+  createdAt   DateTime           @default(now())
+  user        User               @relation(fields: [userId], references: [id])
+  plan        SubscriptionPlan   @relation(fields: [planId], references: [id])
+  payments    PaymentTransaction[]
+
+  @@index([userId, status, expiresAt])
+}
+
+model PaymentTransaction {
+  id                String          @id @default(auto()) @map("_id") @db.ObjectId
+  userId            String          @db.ObjectId
+  subscriptionId    String?         @db.ObjectId
+  gateway           PaymentGateway
+  status            PaymentStatus   @default(PENDING)
+  amountToman       Int
+  authority         String?
+  referenceId       String?
+  gatewayRequestId  String?
+  idempotencyKey    String?         @unique
+  callbackPayload   Json?
+  verifiedAt        DateTime?
+  paidAt            DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  user              User            @relation(fields: [userId], references: [id])
+  subscription      UserSubscription? @relation(fields: [subscriptionId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([gateway, status])
+  @@index([authority])
+  @@index([referenceId])
+}
+
+model AdminRole {
+  id          String           @id @default(auto()) @map("_id") @db.ObjectId
+  code        String           @unique
+  title       String
+  description String?
+  isSystem    Boolean          @default(false)
+  users       UserRole[]
+  permissions RolePermission[]
+}
+
+model AdminPermission {
+  id          String           @id @default(auto()) @map("_id") @db.ObjectId
+  code        String           @unique
+  title       String
+  description String?
+  roles       RolePermission[]
+}
+
+model UserRole {
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String    @db.ObjectId
+  roleId    String    @db.ObjectId
+  assignedAt DateTime @default(now())
+  user      User      @relation(fields: [userId], references: [id])
+  role      AdminRole @relation(fields: [roleId], references: [id])
+
+  @@unique([userId, roleId])
+  @@index([roleId])
+}
+
+model RolePermission {
+  id           String          @id @default(auto()) @map("_id") @db.ObjectId
+  roleId       String          @db.ObjectId
+  permissionId String          @db.ObjectId
+  role         AdminRole       @relation(fields: [roleId], references: [id])
+  permission   AdminPermission @relation(fields: [permissionId], references: [id])
+
+  @@unique([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model AdminAuditLog {
+  id          String      @id @default(auto()) @map("_id") @db.ObjectId
+  actorUserId String?     @db.ObjectId
+  action      AdminAction
+  entityType  String
+  entityId    String?
+  description String?
+  before      Json?
+  after       Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime    @default(now())
+
+  @@index([actorUserId, createdAt])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model SupportTicket {
+  id          String       @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String       @db.ObjectId
+  subject     String
+  status      TicketStatus @default(OPEN)
+  priority    TicketPriority @default(NORMAL)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  closedAt    DateTime?
+  user        User         @relation(fields: [userId], references: [id])
+  messages    SupportMessage[]
+
+  @@index([userId, status, createdAt])
+  @@index([status, priority, updatedAt])
+}
+
+model SupportMessage {
+  id          String        @id @default(auto()) @map("_id") @db.ObjectId
+  ticketId    String        @db.ObjectId
+  senderId    String?       @db.ObjectId
+  isAdmin     Boolean       @default(false)
+  message     String
+  attachments String[]
+  createdAt   DateTime      @default(now())
+  ticket      SupportTicket @relation(fields: [ticketId], references: [id])
+
+  @@index([ticketId, createdAt])
+}
+
+model UserNotification {
+  id          String           @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String           @db.ObjectId
+  type        NotificationType
+  title       String
+  body        String
+  data        Json?
+  isRead      Boolean          @default(false)
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+  user        User             @relation(fields: [userId], references: [id])
+
+  @@index([userId, isRead, createdAt])
+}
+
+model ExerciseImportLog {
+  id        String       @id @default(auto()) @map("_id") @db.ObjectId
+  source    String
+  status    ImportStatus @default(RUNNING)
+  total     Int          @default(0)
+  created   Int          @default(0)
+  updated   Int          @default(0)
+  skipped   Int          @default(0)
+  failed    Int          @default(0)
+  errors    Json?
+  startedAt DateTime     @default(now())
+  finishedAt DateTime?
+
+  @@index([source, startedAt])
+  @@index([status, startedAt])
+}
+
+model SystemSetting {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  key         String   @unique
+  value       Json
+  description String?
+  isPublic    Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+}
+
+// ------------------------------------------------------------------
+// Affiliate / Partner Program
+// Money is stored as integer Toman (no floating point). Rates are stored
+// as integer basis points (1% = 100 bps) so all math stays exact.
+// Foreign keys are plain ObjectId scalars (queried explicitly) to avoid
+// touching the existing User graph.
+// ------------------------------------------------------------------
+
+enum PartnerApplicationStatus {
+  PENDING
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  NEEDS_CORRECTION
+}
+
+enum PartnerStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  TERMINATED
+}
+
+enum ContractStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CommissionStatus {
+  PENDING
+  APPROVED
+  AVAILABLE
+  PAID
+  REJECTED
+  REVERSED
+}
+
+enum PayoutStatus {
+  PENDING
+  UNDER_REVIEW
+  APPROVED
+  PROCESSING
+  PAID
+  REJECTED
+}
+
+enum AttributionModel {
+  FIRST_CLICK
+  LAST_CLICK
+}
+
+enum AffiliateRuleScope {
+  GLOBAL
+  PLAN
+  PARTNER
+  GROUP
+}
+
+model PartnerProfile {
+  id              String        @id @default(auto()) @map("_id") @db.ObjectId
+  userId          String        @unique @db.ObjectId
+  status          PartnerStatus @default(PENDING)
+  code            String        @unique
+  groupName       String?
+  commissionBps   Int?
+  firstName       String
+  lastName        String
+  email           String?
+  phone           String?
+  city            String?
+  activityField   String?
+  promotionMethods String?
+  socialLinks     String?
+  extraNotes      String?
+  iban            String?
+  accountHolder   String?
+  bankName        String?
+  activatedAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model PartnerApplication {
+  id               String                  @id @default(auto()) @map("_id") @db.ObjectId
+  userId           String                  @db.ObjectId
+  status           PartnerApplicationStatus @default(PENDING)
+  firstName        String
+  lastName         String
+  phone            String
+  email            String?
+  iban             String
+  accountHolder    String
+  bankName         String
+  city             String?
+  activityField    String?
+  promotionMethods String?
+  socialLinks      String?
+  extraNotes       String?
+  reviewNote       String?
+  rejectionReason  String?
+  reviewedBy       String?                 @db.ObjectId
+  reviewedAt       DateTime?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model PartnerContract {
+  id            String         @id @default(auto()) @map("_id") @db.ObjectId
+  title         String
+  version       Int
+  body          String
+  summary       String?
+  status        ContractStatus @default(DRAFT)
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+  isDefault     Boolean        @default(false)
+  createdBy     String?        @db.ObjectId
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@unique([title, version])
+  @@index([status, isDefault])
+}
+
+model PartnerContractSignature {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  contractId     String   @db.ObjectId
+  contractTitle  String
+  contractVersion Int
+  userId         String   @db.ObjectId
+  signerName     String
+  renderedBody   String
+  bodyHash       String
+  ipAddress      String?
+  userAgent      String?
+  otpVerified    Boolean  @default(false)
+  accepted       Boolean  @default(true)
+  signedAt       DateTime @default(now())
+
+  @@unique([contractId, userId])
+  @@index([userId, signedAt])
+}
+
+model PartnerLink {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  partnerId String   @db.ObjectId
+  code      String   @unique
+  title     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([partnerId])
+}
+
+model ReferralClick {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  partnerId    String   @db.ObjectId
+  linkId       String?  @db.ObjectId
+  visitorId    String?
+  ipAddress    String?
+  userAgent    String?
+  referrer     String?
+  isSuspicious Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([partnerId, createdAt])
+  @@index([linkId, createdAt])
+}
+
+model ReferralAttribution {
+  id             String           @id @default(auto()) @map("_id") @db.ObjectId
+  referredUserId String           @unique @db.ObjectId
+  partnerId      String           @db.ObjectId
+  linkId         String?          @db.ObjectId
+  model          AttributionModel @default(LAST_CLICK)
+  clickAt        DateTime         @default(now())
+  expiresAt      DateTime
+  createdAt      DateTime         @default(now())
+
+  @@index([partnerId])
+}
+
+model AffiliateCommissionRule {
+  id             String             @id @default(auto()) @map("_id") @db.ObjectId
+  scope          AffiliateRuleScope
+  planId         String?            @db.ObjectId
+  partnerId      String?            @db.ObjectId
+  groupName      String?
+  newSaleBps     Int
+  renewalBps     Int?
+  renewalMonths  Int?
+  startsAt       DateTime?
+  endsAt         DateTime?
+  isActive       Boolean            @default(true)
+  priority       Int                @default(0)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([scope, isActive])
+  @@index([planId])
+}
+
+model AffiliateSale {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId        String   @db.ObjectId
+  partnerId     String   @db.ObjectId
+  paymentId     String   @unique @db.ObjectId
+  planId        String?  @db.ObjectId
+  grossToman    Int
+  eligibleToman Int
+  createdAt     DateTime @default(now())
+
+  @@index([partnerId, createdAt])
+  @@index([userId, createdAt])
+}
+
+model PartnerCommission {
+  id          String           @id @default(auto()) @map("_id") @db.ObjectId
+  partnerId   String           @db.ObjectId
+  saleId      String           @unique @db.ObjectId
+  paymentId   String           @db.ObjectId
+  rateBps     Int
+  amountToman Int
+  status      CommissionStatus @default(PENDING)
+  availableAt DateTime?
+  approvedAt  DateTime?
+  paidAt      DateTime?
+  reason      String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([partnerId, status])
+  @@index([status, availableAt])
+}
+
+model PartnerPayoutRequest {
+  id            String       @id @default(auto()) @map("_id") @db.ObjectId
+  partnerId     String       @db.ObjectId
+  amountToman   Int
+  iban          String
+  accountHolder String
+  status        PayoutStatus @default(PENDING)
+  note          String?
+  adminNote     String?
+  requestedAt   DateTime     @default(now())
+  decidedAt     DateTime?
+  decidedBy     String?      @db.ObjectId
+
+  @@index([partnerId, status])
+  @@index([status, requestedAt])
+}
+
+model PartnerPayoutTransaction {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  payoutRequestId String   @db.ObjectId
+  partnerId       String   @db.ObjectId
+  amountToman     Int
+  method          String   @default("BANK")
+  bankReference   String?
+  receiptUrl      String?
+  paidAt          DateTime @default(now())
+  recordedBy      String?  @db.ObjectId
+
+  @@index([payoutRequestId])
+  @@index([partnerId, paidAt])
+}
+
+model PartnerNote {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  partnerId    String   @db.ObjectId
+  authorUserId String?  @db.ObjectId
+  body         String
+  createdAt    DateTime @default(now())
+
+  @@index([partnerId, createdAt])
+}
+
+model AffiliateSetting {
+  id                    String           @id @default("singleton") @map("_id")
+  acceptNewPartners     Boolean          @default(true)
+  requireManualApproval Boolean          @default(true)
+  publicSignup          Boolean          @default(true)
+  referralCookieDays    Int              @default(30)
+  attributionModel      AttributionModel @default(LAST_CLICK)
+  allowMultipleLinks    Boolean          @default(true)
+  maxLinksPerPartner    Int              @default(10)
+  defaultCommissionBps  Int              @default(2000)
+  renewalDefaultBps     Int              @default(1000)
+  renewalMonths         Int              @default(0)
+  commissionHoldDays    Int              @default(14)
+  minPayoutToman        Int              @default(500000)
+  payoutDays            String?          @default("1,3")
+  defaultContractId     String?          @db.ObjectId
+  forceAcceptNewContract Boolean         @default(false)
+  refundPolicy          String?
+  taxMode               String           @default("EXCLUDED")
+  updatedAt             DateTime         @updatedAt
+}

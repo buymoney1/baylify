@@ -1,0 +1,92 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Check, Dumbbell, Sparkles } from "lucide-react";
+import { getSessionUserId } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+export const metadata: Metadata = {
+  title: "ثبت‌نام تکمیل شد | Bylify",
+};
+
+export default function OnboardingResultPage() {
+  return (
+    <Suspense fallback={<ResultSkeleton />}>
+      <ResultContent />
+    </Suspense>
+  );
+}
+
+function ResultSkeleton() {
+  return (
+    <main className="min-h-dvh bg-canvas">
+      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-5 py-10">
+        <div className="size-16 animate-pulse rounded-3xl bg-surface-2" />
+        <div className="mt-6 h-9 w-2/3 animate-pulse rounded-xl bg-surface-2" />
+        <div className="mt-3 h-16 animate-pulse rounded-xl bg-surface-2" />
+      </div>
+    </main>
+  );
+}
+
+async function ResultContent() {
+  const userId = await getSessionUserId();
+  if (!userId) redirect("/login");
+
+  let name: string | null = null;
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { name: true, isOnboarded: true },
+    });
+    if (!user?.isOnboarded) redirect("/onboarding");
+    name = user.name;
+  } catch (error) {
+    console.error("onboarding result lookup failed", error);
+  }
+
+  return (
+    <main className="relative min-h-dvh overflow-hidden bg-canvas">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 -top-40 mx-auto h-80 w-[36rem] rounded-full bg-brand/15 blur-3xl"
+      />
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-5 py-10">
+        <div className="grid size-16 place-items-center rounded-3xl bg-brand text-on-brand shadow-[0_24px_60px_-30px_rgba(16,64,48,0.7)]">
+          <Check className="size-8" strokeWidth={3} />
+        </div>
+
+        <h1 className="mt-6 text-3xl font-extrabold leading-tight text-ink">
+          مسیرت آماده شد
+        </h1>
+        <p className="mt-2 text-sm leading-6 text-muted">
+          {name ? `${name} عزیز، ` : ""}
+          پروفایل و برنامه تمرینی اختصاصی‌ات ساخته شد. حالا می‌توانی تمرین را شروع کنی و
+          پیشرفتت را قدم‌به‌قدم ببینی.
+        </p>
+
+        <div className="mt-8 space-y-3">
+          <Link
+            href="/program"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand px-4 py-3.5 text-base font-bold text-on-brand transition-opacity hover:opacity-90"
+          >
+            <Dumbbell className="size-5" />
+            مشاهده برنامه تمرینی
+          </Link>
+          <Link
+            href="/"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-surface px-4 py-3.5 text-base font-bold text-ink transition-colors hover:bg-surface-2"
+          >
+            <Sparkles className="size-5 text-brand" />
+            رفتن به صفحه اصلی
+          </Link>
+        </div>
+
+        <p className="mt-8 text-center text-xs leading-6 text-muted">
+          برنامه اختصاصی براساس پاسخ‌های تو آماده شده است.
+        </p>
+      </div>
+    </main>
+  );
+}

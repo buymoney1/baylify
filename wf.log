@@ -1,0 +1,79 @@
+✔ set logging: validation, idempotency, completedAt rules (69416.5474ms)
+✔ completion: status, startedAt, duration, endedEarly semantics, concurrency (70341.2633ms)
+prisma:error 
+Invalid `prisma.sessionExercise.create()` invocation in
+D:\projects\badansazi\bodybuilding\lib\programs.ts:581:54
+
+  578 } else {
+  579   let createdId: string | null = null;
+  580   try {
+→ 581     const created = await prisma.sessionExercise.create(
+Unique constraint failed on the constraint: `SessionExercise_sessionId_order_key`
+prisma:error 
+Invalid `prisma.sessionExercise.create()` invocation in
+D:\projects\badansazi\bodybuilding\lib\programs.ts:581:54
+
+  578 } else {
+  579   let createdId: string | null = null;
+  580   try {
+→ 581     const created = await prisma.sessionExercise.create(
+Unique constraint failed on the constraint: `SessionExercise_sessionId_order_key`
+prisma:error 
+Invalid `prisma.sessionExercise.create()` invocation in
+D:\projects\badansazi\bodybuilding\lib\programs.ts:581:54
+
+  578 } else {
+  579   let createdId: string | null = null;
+  580   try {
+→ 581     const created = await prisma.sessionExercise.create(
+Unique constraint failed on the constraint: `SessionExercise_sessionId_order_key`
+prisma:error 
+Invalid `prisma.sessionExercise.create()` invocation in
+D:\projects\badansazi\bodybuilding\lib\programs.ts:581:54
+
+  578 } else {
+  579   let createdId: string | null = null;
+  580   try {
+→ 581     const created = await prisma.sessionExercise.create(
+Unique constraint failed on the constraint: `SessionExercise_sessionId_order_key`
+prisma:error 
+Invalid `prisma.sessionExercise.create()` invocation in
+D:\projects\badansazi\bodybuilding\lib\programs.ts:581:54
+
+  578 } else {
+  579   let createdId: string | null = null;
+  580   try {
+→ 581     const created = await prisma.sessionExercise.create(
+Unique constraint failed on the constraint: `SessionExercise_sessionId_order_key`
+prisma:error 
+Invalid `prisma.sessionExercise.create()` invocation in
+D:\projects\badansazi\bodybuilding\lib\programs.ts:581:54
+
+  578 } else {
+  579   let createdId: string | null = null;
+  580   try {
+→ 581     const created = await prisma.sessionExercise.create(
+Unique constraint failed on the constraint: `SessionExercise_sessionId_order_key`
+prisma:error 
+Invalid `prisma.sessionExercise.create()` invocation in
+D:\projects\badansazi\bodybuilding\lib\programs.ts:581:54
+
+  578 } else {
+  579   let createdId: string | null = null;
+  580   try {
+→ 581     const created = await prisma.sessionExercise.create(
+Unique constraint failed on the constraint: `SessionExercise_sessionId_order_key`
+prisma:error 
+Invalid `prisma.sessionExercise.create()` invocation in
+D:\projects\badansazi\bodybuilding\lib\programs.ts:581:54
+
+  578 } else {
+  579   let createdId: string | null = null;
+  580   try {
+→ 581     const created = await prisma.sessionExercise.create(
+Unique constraint failed on the constraint: `SessionExercise_sessionId_order_key`
+✔ materialization: idempotent, frozen COMPLETED, ownership, added movement (77853.0668ms)
+✔ progression: repeated materialization does not compound the suggested load (29770.3098ms)
+✔ reschedule: pins weekdays, preserves history, converges, clears run tags (75463.9955ms)
+✔ scheduling honours the user's timezone (18:00 local) (30115.1475ms)
+✔ getProgramOverview exposes time + completion progress (2627.9693ms)
