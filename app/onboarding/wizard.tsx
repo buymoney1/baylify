@@ -898,6 +898,11 @@ function Chip({
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* NumberField — input and suffix are siblings inside a flex row so   */
+/* the placeholder can NEVER overlap the suffix (was: absolute        */
+/* positioned suffix on top of a padded input).                       */
+/* ------------------------------------------------------------------ */
 function NumberField({
   label,
   value,
@@ -920,7 +925,7 @@ function NumberField({
   return (
     <label className="block">
       <span className="mb-2 block text-sm font-semibold text-ink">{label}</span>
-      <span className="relative block">
+      <span className="flex items-stretch gap-0 overflow-hidden rounded-2xl border border-line bg-surface-2 transition-colors focus-within:border-brand focus-within:bg-surface">
         <input
           type="text"
           inputMode={step === 1 ? "numeric" : "decimal"}
@@ -935,10 +940,10 @@ function NumberField({
           min={min}
           max={max}
           dir="ltr"
-          className="tnum w-full rounded-2xl border border-line bg-surface-2 px-4 py-3 pe-16 text-start text-ink outline-none transition-colors placeholder:text-muted focus:border-brand focus:bg-surface"
+          className="tnum min-w-0 flex-1 bg-transparent px-4 py-3 text-start text-ink outline-none placeholder:text-muted"
         />
         {suffix ? (
-          <span className="pointer-events-none absolute inset-y-0 inset-e-0 flex items-center pe-3 text-xs text-muted">
+          <span className="flex shrink-0 items-center border-s border-line/60 bg-surface px-3 text-xs font-medium text-muted">
             {suffix}
           </span>
         ) : null}
@@ -1010,69 +1015,37 @@ const ANATOMY_IMAGES: Record<`${Gender}-${BodySide}`, string> = {
 };
 
 const HOTSPOTS_FRONT_MALE: MuscleHotspot[] = [
-  // سرشانه (فاصله‌دار و کاملاً جدا از سینه و جلو بازو)
   { muscle: "SHOULDERS", label: "سرشانه", cx: 412, cy: 236, rx: 24, ry: 20, labelX: 130, labelY: 205 },
   { muscle: "SHOULDERS", label: "سرشانه", cx: 588, cy: 236, rx: 24, ry: 20, labelX: 870, labelY: 205 },
-
-  // سینه (دو طرف خط میانی با فاصله مناسب)
   { muscle: "CHEST", label: "سینه", cx: 462, cy: 270, rx: 28, ry: 20, labelX: 135, labelY: 265 },
   { muscle: "CHEST", label: "سینه", cx: 538, cy: 270, rx: 28, ry: 20, labelX: 865, labelY: 265 },
-
-  // پهلو (فاصله‌دار از شکم و جلو بازو)
   { muscle: "OBLIQUES", label: "پهلو", cx: 452, cy: 332, rx: 14, ry: 30, labelX: 140, labelY: 325 },
   { muscle: "OBLIQUES", label: "پهلو", cx: 548, cy: 332, rx: 14, ry: 30, labelX: 860, labelY: 325 },
-
-  // جلو بازو (قرینه با فاصله واضح روی بازو)
   { muscle: "BICEPS", label: "جلو بازو", cx: 376, cy: 336, rx: 18, ry: 30, labelX: 120, labelY: 385 },
   { muscle: "BICEPS", label: "جلو بازو", cx: 624, cy: 336, rx: 18, ry: 30, labelX: 880, labelY: 385 },
-
-  // شکم
   { muscle: "ABS", label: "شکم", cx: 500, cy: 348, rx: 24, ry: 44, labelX: 500, labelY: 420 },
-
-  // ساعد (قرینه با فاصله واضح روی ساعد)
   { muscle: "FOREARMS", label: "ساعد", cx: 336, cy: 424, rx: 16, ry: 30, labelX: 120, labelY: 455 },
   { muscle: "FOREARMS", label: "ساعد", cx: 664, cy: 424, rx: 16, ry: 30, labelX: 880, labelY: 455 },
-
-  // چهارسر ران (قرینه با فاصله بین دو ران)
   { muscle: "QUADRICEPS", label: "چهارسر ران", cx: 456, cy: 585, rx: 28, ry: 64, labelX: 140, labelY: 585 },
   { muscle: "QUADRICEPS", label: "چهارسر ران", cx: 544, cy: 585, rx: 28, ry: 64, labelX: 860, labelY: 585 },
-
-  // ساق پا (قرینه با فاصله بین دو ساق)
   { muscle: "CALVES", label: "ساق پا", cx: 462, cy: 765, rx: 20, ry: 48, labelX: 160, labelY: 765 },
   { muscle: "CALVES", label: "ساق پا", cx: 538, cy: 765, rx: 20, ry: 48, labelX: 840, labelY: 765 },
 ];
 
 const HOTSPOTS_BACK_MALE: MuscleHotspot[] = [
-  // کول
   { muscle: "TRAPS", label: "کول", cx: 500, cy: 215, rx: 38, ry: 22, labelX: 500, labelY: 155 },
-
-  // سرشانه
   { muscle: "SHOULDERS", label: "سرشانه", cx: 412, cy: 236, rx: 24, ry: 20, labelX: 130, labelY: 205 },
   { muscle: "SHOULDERS", label: "سرشانه", cx: 588, cy: 236, rx: 24, ry: 20, labelX: 870, labelY: 205 },
-
-  // زیربغل (قرینه داخل تنه)
   { muscle: "LATS", label: "زیربغل", cx: 450, cy: 295, rx: 18, ry: 32, labelX: 135, labelY: 275 },
   { muscle: "LATS", label: "زیربغل", cx: 550, cy: 295, rx: 18, ry: 32, labelX: 865, labelY: 275 },
-
-  // پشت
   { muscle: "BACK", label: "پشت", cx: 500, cy: 282, rx: 22, ry: 28, labelX: 500, labelY: 282 },
-
-  // پشت بازو (قرینه با فاصله روی بازو)
   { muscle: "TRICEPS", label: "پشت بازو", cx: 376, cy: 336, rx: 18, ry: 30, labelX: 120, labelY: 350 },
   { muscle: "TRICEPS", label: "پشت بازو", cx: 624, cy: 336, rx: 18, ry: 30, labelX: 880, labelY: 350 },
-
-  // کمر
   { muscle: "LOWER_BACK", label: "کمر", cx: 500, cy: 365, rx: 24, ry: 28, labelX: 500, labelY: 365 },
-
-  // باسن (قرینه با فاصله دو طرف خط میانی)
   { muscle: "GLUTES", label: "باسن", cx: 460, cy: 455, rx: 26, ry: 30, labelX: 140, labelY: 455 },
   { muscle: "GLUTES", label: "باسن", cx: 540, cy: 455, rx: 26, ry: 30, labelX: 860, labelY: 455 },
-
-  // همسترینگ (قرینه با فاصله بین دو ران)
   { muscle: "HAMSTRINGS", label: "همسترینگ", cx: 456, cy: 585, rx: 26, ry: 60, labelX: 140, labelY: 585 },
   { muscle: "HAMSTRINGS", label: "همسترینگ", cx: 544, cy: 585, rx: 26, ry: 60, labelX: 860, labelY: 585 },
-
-  // ساق پا (قرینه با فاصله بین دو ساق)
   { muscle: "CALVES", label: "ساق پا", cx: 462, cy: 755, rx: 20, ry: 46, labelX: 160, labelY: 755 },
   { muscle: "CALVES", label: "ساق پا", cx: 538, cy: 755, rx: 20, ry: 46, labelX: 840, labelY: 755 },
 ];
