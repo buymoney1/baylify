@@ -16,10 +16,7 @@ const nextConfig: NextConfig = {
     // ⚠️ خطاهای TypeScript در build نادیده گرفته می‌شوند
     ignoreBuildErrors: true,
   },
-  eslint: {
-    // اختیاری: خطاهای ESLint هم در build نادیده گرفته شوند
-    ignoreDuringBuilds: true,
-  },
+
 };
 
 export default nextConfig;
