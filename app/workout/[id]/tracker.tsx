@@ -40,6 +40,7 @@ import {
   saveSet,
 } from "../actions";
 import { searchExercisesAction, type ExerciseSearchItem } from "@/app/program/actions";
+import { WorkoutTour } from "@/components/app-tours";
 
 type NumericField = "weightKg" | "reps" | "rir";
 
@@ -496,12 +497,14 @@ export function SessionTracker({ session }: { session: SessionDto }) {
             <MoreVertical className="size-4" />
           </button>
         </div>
-        <div className="mx-auto w-full max-w-md px-4 pb-2">
+        <div className="mx-auto w-full max-w-md px-4 pb-2" data-tour="workout-progress">
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
             <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${overallPercent}%` }} />
           </div>
         </div>
       </header>
+
+      <WorkoutTour />
 
       <main className="mx-auto w-full max-w-md space-y-4 px-4 pt-4">
         {/* Exercise header card */}

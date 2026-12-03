@@ -68,7 +68,7 @@ export function GenerationProgressOverlay() {
   const [step, setStep] = useState(0);
 
   useEffect(() => {
-    const t = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 2800);
+    const t = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 1750);
     return () => clearInterval(t);
   }, []);
 

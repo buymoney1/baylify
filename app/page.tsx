@@ -34,6 +34,7 @@ import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { BrandLogo } from "@/components/brand-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BodyMetricDialog } from "@/components/body-metric-dialog";
+import { HomeTour } from "@/components/app-tours";
 
 const SPLIT_LABEL: Record<string, string> = {
   AUTO: "خودکار",
@@ -299,6 +300,7 @@ function Dashboard({ data }: { data: HomeData }) {
           <QuickAccess isCalisthenics={isCalisthenics} />
         </div>
       </div>
+      {data.hasProgram ? <HomeTour /> : null}
     </div>
   );
 }
@@ -510,7 +512,7 @@ function WeeklyStats({ stats }: { stats: HomeData["stats"] }) {
   ];
 
   return (
-    <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4" data-tour="home-stats">
       {items.map((item) => (
         <div key={item.label} className="card min-w-0 p-4">
           <span className="grid size-9 place-items-center rounded-xl bg-brand-soft text-brand">
@@ -528,7 +530,7 @@ function WeeklyStats({ stats }: { stats: HomeData["stats"] }) {
 
 function WeeklyActivity({ weekly }: { weekly: HomeData["weekly"] }) {
   return (
-    <section className="card min-w-0 overflow-hidden p-5">
+    <section className="card min-w-0 overflow-hidden p-5" data-tour="home-weekly">
       <SectionHeader
         eyebrow="این هفته"
         title="فعالیت هفتگی"
@@ -581,7 +583,7 @@ function DayPill({ day }: { day: HomeData["weekly"]["days"][number] }) {
 
 function ProgramProgress({ program }: { program: HomeData["program"] }) {
   return (
-    <section id="program" className="card min-w-0 p-5">
+    <section id="program" className="card min-w-0 p-5" data-tour="home-program">
       <SectionHeader
         eyebrow="برنامه فعال"
         title="پیشرفت برنامه"
@@ -1010,7 +1012,7 @@ function GuestHome() {
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link
-                href="/login"
+                href="/start"
                 className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-extrabold text-[#0b4634] shadow-lg shadow-black/10 transition hover:bg-white/90"
               >
                 مسیرت را شروع کن

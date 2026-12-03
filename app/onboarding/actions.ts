@@ -5,7 +5,7 @@ import { getSessionUserId, createSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { normalizePhone } from "@/lib/format";
 import { validatePassword, hashPassword } from "@/lib/security";
-import { requestOtp, verifyOtp, otpDevBypass } from "@/lib/otp";
+import { requestOtp, verifyOtp, peekOtp, otpDevBypass } from "@/lib/otp";
 import { sendOtpSms } from "@/lib/sms";
 import {
   sanitizeAnswers,
@@ -95,6 +95,33 @@ export async function requestOnboardingOtp(
 type VerifyResult =
   | { ok: true; alreadyOnboarded: boolean }
   | { ok: false; error: string };
+
+/**
+ * Verify the OTP code only (does NOT consume it). Lets the onboarding step 18
+ * confirm the phone before revealing the password fields; the final submit still
+ * re-verifies and consumes the code.
+ */
+export async function verifyOnboardingOtpCode(input: {
+  phone: string;
+  code: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const phone = normalizePhone(String(input.phone ?? ""));
+  const code = String(input.code ?? "").replace(/\D/g, "");
+  if (!otpDevBypass() && code.length !== 6) {
+    return { ok: false, error: "کد تأیید ۶ رقمی را کامل وارد کنید." };
+  }
+  if (!/^09\d{9}$/.test(phone)) {
+    return { ok: false, error: "شماره موبایل معتبر وارد کنید." };
+  }
+  try {
+    const verified = await peekOtp(phone, code, OTP_PURPOSE);
+    if (!verified.ok) return { ok: false, error: verified.error };
+    return { ok: true };
+  } catch (error) {
+    console.error("verifyOnboardingOtpCode failed", error);
+    return { ok: false, error: "تأیید کد ناموفق بود. دوباره تلاش کنید." };
+  }
+}
 
 export async function verifyOnboardingOtpAndSetPassword(input: {
   phone: string;

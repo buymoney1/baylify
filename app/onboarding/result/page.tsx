@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Check, Dumbbell, Sparkles } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 import { getSessionUserId } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -52,12 +53,14 @@ async function ResultContent() {
         aria-hidden
         className="pointer-events-none absolute inset-x-0 -top-40 mx-auto h-80 w-[36rem] rounded-full bg-brand/15 blur-3xl"
       />
-      <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-5 py-10">
-        <div className="grid size-16 place-items-center rounded-3xl bg-brand text-on-brand shadow-[0_24px_60px_-30px_rgba(16,64,48,0.7)]">
-          <Check className="size-8" strokeWidth={3} />
-        </div>
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center px-5 py-10 text-center">
+        <BrandLogo size={76} rounded="rounded-3xl" className="shadow-[0_24px_60px_-30px_rgba(16,64,48,0.7)]" />
 
-        <h1 className="mt-6 text-3xl font-extrabold leading-tight text-ink">
+        <span className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-bold text-brand">
+          <Check className="size-4" strokeWidth={3} /> ثبت‌نام تکمیل شد
+        </span>
+
+        <h1 className="mt-4 text-3xl font-extrabold leading-tight text-ink">
           مسیرت آماده شد
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted">
@@ -66,7 +69,7 @@ async function ResultContent() {
           پیشرفتت را قدم‌به‌قدم ببینی.
         </p>
 
-        <div className="mt-8 space-y-3">
+        <div className="mt-8 w-full space-y-3">
           <Link
             href="/program"
             className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand px-4 py-3.5 text-base font-bold text-on-brand transition-opacity hover:opacity-90"

@@ -33,6 +33,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { BrandLogo } from "@/components/brand-logo";
+import { GenerationProgressOverlay } from "@/components/generation-ui";
 import { faNum, toEnglishDigits } from "@/lib/format";
 import type {
   ActivityLevel,
@@ -49,6 +51,7 @@ import type { OnboardingAnswers } from "@/lib/onboarding";
 import {
   saveOnboardingStep,
   requestOnboardingOtp,
+  verifyOnboardingOtpCode,
   verifyOnboardingOtpAndSetPassword,
   completeOnboarding,
 } from "./actions";
@@ -256,6 +259,9 @@ export function OnboardingWizard({
   const [otpSent, setOtpSent] = useState(false);
   const [devCode, setDevCode] = useState<string | null>(null);
   const [otpPending, setOtpPending] = useState(false);
+  const [otpVerified, setOtpVerified] = useState(false);
+  const [verifyingCode, setVerifyingCode] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [authed] = useState(hasPhone);
 
@@ -309,6 +315,7 @@ export function OnboardingWizard({
   async function sendCode() {
     setOtpPending(true);
     setError(null);
+    setOtpVerified(false);
     const res = await requestOnboardingOtp(phone);
     setOtpPending(false);
     if (!res.ok) {
@@ -317,6 +324,18 @@ export function OnboardingWizard({
     }
     setOtpSent(true);
     setDevCode(res.devCode ?? null);
+  }
+
+  async function verifyCode() {
+    setVerifyingCode(true);
+    setError(null);
+    const res = await verifyOnboardingOtpCode({ phone, code });
+    setVerifyingCode(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setOtpVerified(true);
   }
 
   async function finishAuth() {
@@ -337,9 +356,12 @@ export function OnboardingWizard({
       router.push("/");
       return;
     }
+    // Password set — now generate the program behind the staged overlay.
+    setGenerating(true);
     const done = await completeOnboarding();
-    setVerifying(false);
     if (!done.ok) {
+      setGenerating(false);
+      setVerifying(false);
       setError(done.error);
       return;
     }
@@ -349,9 +371,11 @@ export function OnboardingWizard({
   async function finishExisting() {
     setVerifying(true);
     setError(null);
+    setGenerating(true);
     const done = await completeOnboarding();
-    setVerifying(false);
     if (!done.ok) {
+      setGenerating(false);
+      setVerifying(false);
       setError(done.error);
       return;
     }
@@ -367,9 +391,7 @@ export function OnboardingWizard({
       <header className="sticky top-0 z-30 border-b border-line/70 bg-canvas/85 backdrop-blur-lg">
         <div className="mx-auto flex h-16 w-full max-w-xl items-center justify-between px-4">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="grid size-9 place-items-center rounded-xl bg-brand text-on-brand">
-              <Dumbbell className="size-5" strokeWidth={2.2} />
-            </span>
+            <BrandLogo size={36} rounded="rounded-xl" />
             <span className="text-lg font-extrabold tracking-tight text-ink">Bylify</span>
           </Link>
           <div className="flex items-center gap-2">
@@ -682,7 +704,10 @@ export function OnboardingWizard({
                   <div className="flex gap-2">
                     <input
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        setOtpVerified(false);
+                      }}
                       type="tel"
                       inputMode="numeric"
                       dir="ltr"
@@ -702,40 +727,71 @@ export function OnboardingWizard({
                 {otpSent ? (
                   <div>
                     <Label>کد تأیید</Label>
-                    <input
-                      value={code}
-                      onChange={(e) => setCode(e.target.value)}
-                      type="text"
-                      inputMode="numeric"
-                      dir="ltr"
-                      maxLength={6}
-                      placeholder="------"
-                      className="tnum w-full rounded-2xl border border-line bg-surface-2 px-4 py-3 text-center text-lg tracking-[0.4em] text-ink outline-none focus:border-brand focus:bg-surface"
-                    />
+                    <div className="flex gap-2">
+                      <input
+                        value={code}
+                        onChange={(e) => {
+                          setCode(e.target.value);
+                          setOtpVerified(false);
+                        }}
+                        type="text"
+                        inputMode="numeric"
+                        dir="ltr"
+                        maxLength={6}
+                        placeholder="------"
+                        disabled={otpVerified}
+                        className="tnum w-full rounded-2xl border border-line bg-surface-2 px-4 py-3 text-center text-lg tracking-[0.4em] text-ink outline-none focus:border-brand focus:bg-surface disabled:opacity-70"
+                      />
+                      {otpVerified ? (
+                        <span className="flex shrink-0 items-center gap-1 rounded-2xl bg-brand-soft px-3 text-sm font-bold text-brand">
+                          <Check className="size-4" /> تأیید
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={verifyCode}
+                          disabled={verifyingCode || code.replace(/\D/g, "").length < 4}
+                          className="shrink-0 rounded-2xl bg-surface-2 px-4 py-3 text-sm font-bold text-brand transition hover:bg-brand-soft disabled:opacity-50"
+                        >
+                          {verifyingCode ? <Loader2 className="size-4 animate-spin" /> : "تایید کد"}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ) : null}
-                <div>
-                  <Label>رمز عبور جدید</Label>
-                  <input
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    type="password"
-                    dir="ltr"
-                    placeholder="حداقل ۸ کاراکتر، حرف و عدد"
-                    className="w-full rounded-2xl border border-line bg-surface-2 px-4 py-3 text-start text-ink outline-none focus:border-brand focus:bg-surface"
-                  />
-                </div>
-                <div>
-                  <Label>تکرار رمز عبور</Label>
-                  <input
-                    value={confirm}
-                    onChange={(e) => setConfirm(e.target.value)}
-                    type="password"
-                    dir="ltr"
-                    placeholder="••••••••"
-                    className="w-full rounded-2xl border border-line bg-surface-2 px-4 py-3 text-start text-ink outline-none focus:border-brand focus:bg-surface"
-                  />
-                </div>
+                {otpVerified ? (
+                  <div className="space-y-4 rounded-2xl border border-brand/30 bg-brand-soft/40 p-4">
+                    <p className="flex items-center gap-1.5 text-sm font-semibold text-brand">
+                      <ShieldCheck className="size-4" /> حالا رمز عبور هم انتخاب کن
+                    </p>
+                    <div>
+                      <Label>رمز عبور جدید</Label>
+                      <input
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        type="password"
+                        dir="ltr"
+                        placeholder="حداقل ۸ کاراکتر، حرف و عدد"
+                        className="w-full rounded-2xl border border-line bg-surface px-4 py-3 text-start text-ink outline-none focus:border-brand"
+                      />
+                    </div>
+                    <div>
+                      <Label>تکرار رمز عبور</Label>
+                      <input
+                        value={confirm}
+                        onChange={(e) => setConfirm(e.target.value)}
+                        type="password"
+                        dir="ltr"
+                        placeholder="••••••••"
+                        className="w-full rounded-2xl border border-line bg-surface px-4 py-3 text-start text-ink outline-none focus:border-brand"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="rounded-xl bg-surface-2 px-3 py-2.5 text-xs leading-6 text-muted">
+                    ابتدا شمارهٔ موبایل را با کد پیامکی تأیید کن؛ سپس رمز عبور را تعیین می‌کنی.
+                  </p>
+                )}
               </div>
             )}
           </StepShell>
@@ -747,6 +803,8 @@ export function OnboardingWizard({
           </p>
         ) : null}
       </div>
+
+      {generating ? <GenerationProgressOverlay /> : null}
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/90 backdrop-blur-lg">
         <div className="pb-safe mx-auto flex w-full max-w-xl items-center justify-between gap-3 px-4 py-3">
@@ -770,7 +828,7 @@ export function OnboardingWizard({
               تکمیل ثبت‌نام
             </button>
           ) : (
-            <button type="button" onClick={finishAuth} disabled={verifying || !otpSent} className="flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand transition hover:opacity-90 disabled:opacity-60">
+            <button type="button" onClick={finishAuth} disabled={verifying || !otpVerified} className="flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand transition hover:opacity-90 disabled:opacity-60">
               {verifying ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
               تأیید و تکمیل
             </button>
@@ -810,13 +868,13 @@ function StepShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <div>
         <p className="text-[11px] font-bold tracking-wide text-brand">{eyebrow}</p>
-        <h1 className="mt-1 text-2xl font-extrabold leading-snug text-ink sm:text-3xl">{title}</h1>
-        {subtitle ? <p className="mt-2 text-sm leading-6 text-muted">{subtitle}</p> : null}
+        <h1 className="mt-1 text-xl font-extrabold leading-snug text-ink sm:text-3xl">{title}</h1>
+        {subtitle ? <p className="mt-1.5 text-[13px] leading-6 text-muted sm:mt-2 sm:text-sm">{subtitle}</p> : null}
       </div>
-      <div className="space-y-5">{children}</div>
+      <div className="space-y-4 sm:space-y-5">{children}</div>
     </div>
   );
 }

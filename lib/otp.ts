@@ -75,6 +75,47 @@ export async function requestOtp(
 
 export type VerifyOtpResult = { ok: true } | { ok: false; error: string };
 
+/**
+ * Check an OTP without consuming it. Used by the OTP-first onboarding step so
+ * the user can confirm the code (and unlock the password fields) before the
+ * final submit consumes it. In dev this always succeeds like `verifyOtp`.
+ */
+export async function peekOtp(
+  phone: string,
+  code: string,
+  purpose = "login",
+): Promise<VerifyOtpResult> {
+  if (otpDevBypass()) {
+    return { ok: true };
+  }
+
+  const record = await prisma.otpCode.findFirst({
+    where: {
+      phone,
+      purpose,
+      consumedAt: null,
+      expiresAt: { gt: new Date() },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  if (!record) {
+    return { ok: false, error: "کد منقضی شده است. دوباره درخواست کنید." };
+  }
+  if (record.attempts >= MAX_ATTEMPTS) {
+    return { ok: false, error: "تعداد تلاش بیش از حد مجاز. کد جدید بگیرید." };
+  }
+  if (record.codeHash !== hashCode(code)) {
+    await prisma.otpCode.update({
+      where: { id: record.id },
+      data: { attempts: { increment: 1 } },
+    });
+    return { ok: false, error: "کد وارد شده صحیح نیست." };
+  }
+
+  return { ok: true };
+}
+
 /** Verify an OTP: single-use, expiry-checked, attempt-limited. */
 export async function verifyOtp(
   phone: string,

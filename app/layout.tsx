@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
+import { PwaRegister, InstallPrompt } from "@/components/pwa";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -7,6 +8,10 @@ export const metadata: Metadata = {
   description:
     "Bylify اپلیکیشن حرفه‌ای مدیریت تمرین و پیشرفت ورزشی؛ بدنسازی و کلستنیکس در یک مسیر روشن.",
   applicationName: "Bylify",
+  icons: {
+    icon: [{ url: "/logo.png", type: "image/png" }],
+    apple: [{ url: "/logo.png" }],
+  },
 };
 
 export const viewport: Viewport = {
@@ -36,6 +41,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-dvh overflow-x-hidden bg-canvas text-ink antialiased">
         {children}
+        <PwaRegister />
+        <InstallPrompt />
         <Toaster
           position="top-center"
           dir="rtl"

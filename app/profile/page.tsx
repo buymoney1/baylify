@@ -7,6 +7,7 @@ import {
   Ruler,
   Settings2,
   ShieldCheck,
+  Sparkles,
   UserRound,
 } from "lucide-react";
 import type { Gender, TrainingType, FitnessGoal, ExperienceLevel } from "@prisma/client";
@@ -20,6 +21,9 @@ import { SubmitButton } from "@/components/submit-button";
 import { getAiQuotaStatus } from "@/lib/ai-program";
 import { PreferencesForm } from "./settings-forms";
 import { ProfileEditForm } from "./edit-form";
+import { ProfileTour } from "@/components/app-tours";
+import { replayAllTours } from "@/components/spotlight-tour";
+import { PartnerRequestWizard } from "./partner-wizard";
 import type { OnboardingAnswers } from "@/lib/onboarding";
 
 const GENDER_LABEL: Partial<Record<Gender, string>> = { MALE: "مرد", FEMALE: "زن" };
@@ -188,7 +192,7 @@ async function ProfileContent() {
       </section>
 
       {/* Edit profile + preferences */}
-      <section className="mt-5">
+      <section className="mt-5" data-tour="profile-edit">
         <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink">
           <UserRound className="size-5 text-brand" /> ویرایش اطلاعات و برنامه
         </h2>
@@ -253,19 +257,39 @@ async function ProfileContent() {
       </section>
 
       {/* Affiliate / partner program */}
-      <section className="card mt-5 p-5">
+      <section className="card mt-5 p-5" data-tour="profile-affiliate">
         <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink">
           <ShieldCheck className="size-5 text-brand" /> همکاری در فروش
         </h2>
         <p className="mt-2 text-xs text-muted">
-          با معرفی Bylify به دیگران، از فروش اشتراک درآمد کسب کن.
+          با معرفی Bylify به دیگران، از فروش اشتراک تا ۷۰٪ سهم درآمد کسب کن.
         </p>
-        <Link
-          href="/partners"
-          className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-xs font-bold text-on-brand"
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <PartnerRequestWizard />
+          <Link
+            href="/partners"
+            className="inline-flex items-center gap-1.5 rounded-full border border-line px-4 py-2 text-xs font-bold text-ink transition-colors hover:bg-surface-2"
+          >
+            اطلاعات همکاری
+          </Link>
+        </div>
+      </section>
+
+      {/* Help & tour replay */}
+      <section className="card mt-5 p-5">
+        <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink">
+          <Settings2 className="size-5 text-brand" /> راهنمای اپلیکیشن
+        </h2>
+        <p className="mt-2 text-xs text-muted">
+          راهنمای گام‌به‌گام بخش‌های مختلف برنامه را هر زمان که خواستی دوباره ببین.
+        </p>
+        <button
+          type="button"
+          onClick={replayAllTours}
+          className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-xs font-bold text-on-brand transition hover:opacity-90"
         >
-          اطلاعات و درخواست همکاری
-        </Link>
+          <Sparkles className="size-3.5" /> پخش دوباره راهنما
+        </button>
       </section>
 
       {/* Logout */}
@@ -279,6 +303,7 @@ async function ProfileContent() {
           </SubmitButton>
         </form>
       </section>
+      <ProfileTour />
     </AppShell>
   );
 }

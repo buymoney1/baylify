@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ChevronLeft, Dumbbell, Layers, Play, Sparkles, Timer, Wand2 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { ProgramTour } from "@/components/app-tours";
 import { faNum } from "@/lib/format";
 import { getProgramOverview, type ActiveProgram, type ProgramDay, type ProgramDayExercise } from "@/lib/programs";
 import { CATEGORY_LABELS, DIFFICULTY_LABELS, EQUIPMENT_LABELS, MUSCLE_LABELS } from "@/lib/exercises";
@@ -100,6 +101,8 @@ async function ProgramContent({
         <EmptyProgram />
       )}
 
+      {overview.active ? <ProgramTour /> : null}
+
       {overview.history.length > 0 ? (
         <section className="mt-8">
           <h2 className="text-lg font-extrabold text-ink">برنامه‌های قبلی</h2>
@@ -159,7 +162,7 @@ function ActiveProgramView({ program, quota, aiEnabled }: { program: ActiveProgr
 
   return (
     <>
-      <div className="hero-surface rounded-card p-5 text-on-brand sm:p-6">
+      <div className="hero-surface rounded-card p-5 text-on-brand sm:p-6" data-tour="program-overview">
         {/* ردیف بالا: آیکن‌ها کنار هم در سمت شروع (راست در RTL) */}
         <div className="flex items-center justify-between gap-3">
           <p className="text-[11px] font-semibold tracking-wide text-white/70">
