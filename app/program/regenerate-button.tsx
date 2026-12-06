@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import type { AiQuotaStatus } from "@/lib/ai-program";
 import { QuotaPanel, GenerationProgressOverlay } from "@/components/generation-ui";
+import { CapacityPackCard } from "@/components/capacity-pack-card";
 import { regenerateProgramActionState } from "./actions";
 
 /**
@@ -64,14 +65,18 @@ export function ProgramRegenerateButton({ quota, aiEnabled }: { quota: AiQuotaSt
             ) : null}
 
             <div className="mt-4 flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={confirm}
-                className="flex items-center justify-center gap-2 rounded-xl bg-brand px-3 py-3 text-sm font-extrabold text-on-brand shadow-md ring-2 ring-brand/30 transition hover:opacity-90"
-              >
-                <Sparkles className="size-4" />
-                تایید و ساخت برنامه
-              </button>
+              {!quota.canGenerate && aiEnabled ? (
+                <CapacityPackCard quota={quota} />
+              ) : (
+                <button
+                  type="button"
+                  onClick={confirm}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-brand px-3 py-3 text-sm font-extrabold text-on-brand shadow-md ring-2 ring-brand/30 transition hover:opacity-90"
+                >
+                  <Sparkles className="size-4" />
+                  تایید و ساخت برنامه
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setConfirmOpen(false)}

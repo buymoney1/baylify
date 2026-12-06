@@ -35,9 +35,14 @@ export function QuotaPanel({ quota, aiEnabled = true }: { quota: AiQuotaStatus; 
       <div className="rounded-2xl bg-surface-2 px-4 py-3 text-sm leading-6 text-ink">
         <p className="font-bold">اشتراک فعال</p>
         <p className="mt-1 text-muted">
-          به عنوان کاربر دارای اشتراک، حداکثر <b>۲ بار در ماه</b> می‌توانید برنامهٔ جدید بسازید. در ماه جاری{" "}
-          <b>{faNum(quota.monthlyUsed)}</b> بار استفاده شده و <b>{faNum(quota.monthlyRemaining)}</b> بار باقی مانده است.
+          به عنوان کاربر دارای اشتراک، در ماه جاری <b>{faNum(quota.monthlyUsed)}</b> از <b>{faNum(quota.monthlyLimit)}</b>{" "}
+          ظرفیت ساخت برنامه را استفاده کرده‌اید و <b>{faNum(quota.monthlyRemaining)}</b> ظرفیت باقی مانده است.
         </p>
+        {quota.packCredits > 0 ? (
+          <p className="mt-1 text-xs text-brand">
+            شامل {faNum(quota.packCredits)} ظرفیت اضافی از پک خریداری‌شدهٔ این ماه.
+          </p>
+        ) : null}
       </div>
     );
   }
@@ -50,9 +55,15 @@ export function QuotaPanel({ quota, aiEnabled = true }: { quota: AiQuotaStatus; 
           شما یک بار ساخت برنامهٔ رایگان با هوش مصنوعی دارید که هنوز استفاده نشده است. با این ساخت، سهمیهٔ رایگان شما
           مصرف می‌شود.
         </p>
+      ) : quota.packRemaining > 0 ? (
+        <p className="mt-1 text-muted">
+          سهمیهٔ رایگان اولیهٔ شما استفاده شده، اما <b>{faNum(quota.packRemaining)}</b> ظرفیت از پک خریداری‌شده باقی
+          مانده است و می‌توانید برنامهٔ جدید بسازید.
+        </p>
       ) : (
         <p className="mt-1 text-muted">
-          سهمیهٔ رایگان اولیهٔ شما قبلاً استفاده شده است. برای ساخت برنامهٔ جدید با هوش مصنوعی، نیاز به تهیهٔ اشتراک دارید.
+          سهمیهٔ رایگان اولیهٔ شما قبلاً استفاده شده است. می‌توانید تنها با خرید یک پک ظرفیت اضافه، بدون اشتراک پایه،
+          برنامهٔ جدید بسازید.
         </p>
       )}
     </div>

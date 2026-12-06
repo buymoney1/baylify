@@ -1,4 +1,19 @@
 import { prisma } from "@/lib/prisma";
+import {
+  DEFAULT_PACK_SLOTS,
+  DEFAULT_PACK_PRICE_TOMAN,
+  normalizePackSlots,
+  normalizePackPriceToman,
+  type CapacityPackConfig,
+} from "@/lib/ai-pack";
+
+export {
+  DEFAULT_PACK_SLOTS,
+  DEFAULT_PACK_PRICE_TOMAN,
+  normalizePackSlots,
+  normalizePackPriceToman,
+  type CapacityPackConfig,
+};
 
 /**
  * Resolved configuration for the AI program planner.
@@ -45,6 +60,10 @@ export const DEFAULT_AI_MODELS = [
 export type AiConfigOverride = {
   baseUrl?: string;
   models?: string[];
+  /** Extra slots granted per capacity-pack purchase (default 2). */
+  packSlots?: number;
+  /** Price of one capacity pack in Toman (default 30000). */
+  packPriceToman?: number;
 };
 
 /** Normalize a base URL: trim trailing slashes so `/chat/completions` joins cleanly. */
@@ -80,6 +99,8 @@ export async function getAiConfigOverride(): Promise<AiConfigOverride> {
     return {
       baseUrl: typeof value.baseUrl === "string" ? value.baseUrl : undefined,
       models: Array.isArray(value.models) ? (value.models as string[]) : undefined,
+      packSlots: typeof value.packSlots === "number" ? value.packSlots : undefined,
+      packPriceToman: typeof value.packPriceToman === "number" ? value.packPriceToman : undefined,
     };
   } catch {
     return {};
@@ -99,11 +120,23 @@ export async function getAiProgramConfig(): Promise<AiProgramConfig> {
   return { baseUrl, apiKey, models };
 }
 
-/** Persist an admin override for the base URL and model order. */
+/** Resolve the effective add-on capacity-pack configuration. */
+export async function getCapacityPackConfig(): Promise<CapacityPackConfig> {
+  const override = await getAiConfigOverride();
+  return {
+    packSlots: normalizePackSlots(override.packSlots),
+    packPriceToman: normalizePackPriceToman(override.packPriceToman),
+  };
+}
+
+/** Persist an admin override for the base URL, model order and capacity pack. */
 export async function saveAiConfigOverride(override: AiConfigOverride): Promise<void> {
   const value: AiConfigOverride = {};
   if (override.baseUrl !== undefined) value.baseUrl = normalizeBaseUrl(override.baseUrl);
   if (override.models !== undefined) value.models = normalizeModels(override.models);
+  if (override.packSlots !== undefined) value.packSlots = normalizePackSlots(override.packSlots);
+  if (override.packPriceToman !== undefined)
+    value.packPriceToman = normalizePackPriceToman(override.packPriceToman);
 
   await prisma.systemSetting.upsert({
     where: { key: AI_CONFIG_SETTING_KEY },

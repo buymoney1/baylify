@@ -25,6 +25,7 @@ let generateProgramWithAi: typeof import("../../lib/ai-program").generateProgram
 let getAiQuotaStatus: typeof import("../../lib/ai-program").getAiQuotaStatus;
 let AiQuotaError: typeof import("../../lib/ai-program").AiQuotaError;
 let getAiProgramConfig: typeof import("../../lib/ai-config").getAiProgramConfig;
+let monthBucket: typeof import("../../lib/ai-program").monthBucket;
 
 const stamp = Date.now();
 const phones: string[] = [];
@@ -199,6 +200,7 @@ before(async () => {
   getAiQuotaStatus = aiProgram.getAiQuotaStatus;
   AiQuotaError = aiProgram.AiQuotaError;
   getAiProgramConfig = aiConfig.getAiProgramConfig;
+  monthBucket = aiProgram.monthBucket;
 
   catalog = (await prisma.exercise.findMany({
     select: {
@@ -450,4 +452,54 @@ test("AI: models that fail the probe are skipped before the real request", async
   assert.equal(program?.generationSource, "ALGORITHM");
   assert.equal(realCalls, 0, "no real model call should be made when every probe fails");
   assert.equal(await prisma.aiProgramUsage.count({ where: { userId } }), 0);
+});
+
+test("quota: capacity pack credits let an exhausted free user generate again and are consumed one at a time", async () => {
+  const { userId, phone } = await createUser();
+  const month = monthBucket("Asia/Tehran");
+
+  // Simulate the free slot already consumed.
+  await prisma.aiProgramUsage.create({
+    data: { userId, phone, month, kind: "FREE", slot: 0, model: null, dedupeKey: `free:${phone}` },
+  });
+  const exhausted = await getAiQuotaStatus(userId);
+  assert.equal(exhausted.canGenerate, false);
+  assert.equal(exhausted.reason, "FREE_EXHAUSTED");
+  assert.equal(exhausted.packRemaining, 0);
+
+  // Purchase-equivalent: credit two pack slots for this month.
+  const token = `test-${stamp}`;
+  for (let i = 1; i <= 2; i += 1) {
+    await prisma.aiProgramUsage.create({
+      data: {
+        userId,
+        phone,
+        month,
+        kind: "PACK",
+        slot: i,
+        model: null,
+        dedupeKey: `pack:${userId}:${month}:${token}:${i}`,
+      },
+    });
+  }
+  const withPack = await getAiQuotaStatus(userId);
+  assert.equal(withPack.canGenerate, true);
+  assert.equal(withPack.packCredits, 2);
+  assert.equal(withPack.packRemaining, 2);
+
+  // A successful build consumes exactly one pack slot (no subscription slots).
+  const good = buildProgramJson();
+  stubFetch(() => ({ ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(good) } }] }) }));
+  try {
+    await generateProgramWithAi(userId, { replace: true });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+
+  const after = await getAiQuotaStatus(userId);
+  assert.equal(after.packUsed, 1);
+  assert.equal(after.packRemaining, 1);
+  assert.equal(after.canGenerate, true);
+  assert.equal(await prisma.aiProgramUsage.count({ where: { userId, kind: "PACK_USE" } }), 1);
+  assert.equal(await prisma.aiProgramUsage.count({ where: { userId, kind: "SUBSCRIPTION" } }), 0);
 });

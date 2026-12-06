@@ -19,9 +19,14 @@ export async function updateAiSettings(formData: FormData): Promise<void> {
     .map((m) => m.trim())
     .filter(Boolean);
 
+  const slotsStr = String(formData.get("packSlots") ?? "").trim();
+  const priceStr = String(formData.get("packPriceToman") ?? "").trim();
+
   await saveAiConfigOverride({
     baseUrl: baseUrl || undefined,
     models: models.length ? models : [...DEFAULT_AI_MODELS],
+    packSlots: slotsStr ? Number(slotsStr) : undefined,
+    packPriceToman: priceStr ? Number(priceStr) : undefined,
   });
 
   revalidatePath("/admin/ai-settings");

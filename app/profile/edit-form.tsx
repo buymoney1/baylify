@@ -19,6 +19,7 @@ import type {
 import type { OnboardingAnswers } from "@/lib/onboarding";
 import type { AiQuotaStatus } from "@/lib/ai-program";
 import { QuotaPanel, GenerationProgressOverlay } from "@/components/generation-ui";
+import { CapacityPackCard } from "@/components/capacity-pack-card";
 import { planSignature } from "@/lib/plan-signature";
 import { updateFullProfile, regenerateProgramNow } from "./actions";
 
@@ -522,15 +523,19 @@ export function ProfileEditForm({
               <QuotaPanel quota={quota} aiEnabled={aiEnabled} />
             </div>
             <div className="mt-4 flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={regenerate}
-                disabled={regenPending}
-                className="flex items-center justify-center gap-2 rounded-xl bg-brand px-3 py-3 text-sm font-extrabold text-on-brand shadow-md ring-2 ring-brand/30 transition hover:opacity-90 disabled:opacity-60"
-              >
-                {regenPending ? <Loader2 className="size-4 animate-spin" /> : null}
-                ذخیره تغییرات و طراحی برنامه جدید
-              </button>
+              {!quota.canGenerate && aiEnabled ? (
+                <CapacityPackCard quota={quota} />
+              ) : (
+                <button
+                  type="button"
+                  onClick={regenerate}
+                  disabled={regenPending}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-brand px-3 py-3 text-sm font-extrabold text-on-brand shadow-md ring-2 ring-brand/30 transition hover:opacity-90 disabled:opacity-60"
+                >
+                  {regenPending ? <Loader2 className="size-4 animate-spin" /> : null}
+                  ذخیره تغییرات و طراحی برنامه جدید
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setAskRegen(false)}

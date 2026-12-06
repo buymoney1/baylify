@@ -3,9 +3,12 @@ import { prisma } from "@/lib/prisma";
 import {
   getAiConfigOverride,
   getAiProgramConfig,
+  getCapacityPackConfig,
   AI_API_KEY_CONFIGURED,
   DEFAULT_AI_BASE_URL,
   DEFAULT_AI_MODELS,
+  DEFAULT_PACK_SLOTS,
+  DEFAULT_PACK_PRICE_TOMAN,
 } from "@/lib/ai-config";
 import { SectionCard } from "@/components/ui-kit";
 import { SubmitButton } from "@/components/submit-button";
@@ -18,7 +21,11 @@ export default async function AiSettingsPage({ searchParams }: PageProps) {
   const sp = searchParams ? await searchParams : undefined;
   const saved = sp?.saved === "1";
 
-  const [override, effective] = await Promise.all([getAiConfigOverride(), getAiProgramConfig()]);
+  const [override, effective, packConfig] = await Promise.all([
+    getAiConfigOverride(),
+    getAiProgramConfig(),
+    getCapacityPackConfig(),
+  ]);
 
   // Quota usage snapshot (free = lifetime per phone; subscription = this month).
   const now = new Date();
@@ -73,6 +80,46 @@ export default async function AiSettingsPage({ searchParams }: PageProps) {
               مدل‌ها به‌ترتیب از بالا به پایین امتحان می‌شوند؛ اولین مدل با خروجی معتبر برنده است.
             </p>
           </div>
+
+          <div className="rounded-xl border border-line bg-surface-2/60 p-3">
+            <p className="text-xs font-bold text-ink">پک ظرفیت اضافهٔ هوش مصنوعی</p>
+            <p className="mt-1 text-[11px] leading-5 text-muted">
+              وقتی سهمیهٔ ساخت برنامهٔ کاربر (رایگان یا سقف ماهانه) تمام شود، می‌تواند یک «پک ظرفیت» بخرد و در
+              همین ماه برنامهٔ جدید بسازد. تعداد ظرفیت هر پک و قیمت آن را اینجا تنظیم کنید.
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-ink">تعداد ظرفیت هر پک</label>
+                <input
+                  name="packSlots"
+                  type="number"
+                  min={1}
+                  max={10}
+                  dir="ltr"
+                  defaultValue={packConfig.packSlots}
+                  placeholder={String(DEFAULT_PACK_SLOTS)}
+                  className={inputCls}
+                />
+                <p className="mt-1 text-[11px] text-muted">پیش‌فرض: {DEFAULT_PACK_SLOTS} ظرفیت</p>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-ink">قیمت هر پک (تومان)</label>
+                <input
+                  name="packPriceToman"
+                  type="number"
+                  min={0}
+                  dir="ltr"
+                  defaultValue={packConfig.packPriceToman}
+                  placeholder={String(DEFAULT_PACK_PRICE_TOMAN)}
+                  className={inputCls}
+                />
+                <p className="mt-1 text-[11px] text-muted">
+                  پیش‌فرض: {DEFAULT_PACK_PRICE_TOMAN.toLocaleString("fa-IR")} تومان
+                </p>
+              </div>
+            </div>
+          </div>
+
           <SubmitButton pendingText="در حال ذخیره…" className="rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand">
             ذخیره تنظیمات
           </SubmitButton>

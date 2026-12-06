@@ -41,13 +41,17 @@ import {
   type GenerateProgramOptions,
   type PersistDay,
 } from "@/lib/program-generator";
-import { getAiProgramConfig } from "@/lib/ai-config";
+import { getAiProgramConfig, getCapacityPackConfig } from "@/lib/ai-config";
 import { GOAL_FA, SPLIT_FA, EXPERIENCE_FA, muscleFa } from "@/lib/labels";
 
 const TOTAL_WEEKS = 8;
 const FREE_KIND = "FREE";
 const SUB_KIND = "SUBSCRIPTION";
 const SUBS_PER_MONTH = 2;
+/** Purchased capacity-pack credit rows (one row per extra slot). */
+export const PACK_KIND = "PACK";
+/** Consumed capacity-pack slots for the current month (one row per use). */
+const PACK_USE_KIND = "PACK_USE";
 
 /** Users with an AI build currently running in this server process. */
 const inFlightUsers = new Set<string>();
@@ -61,9 +65,9 @@ export type AiQuotaReason = "NO_PHONE" | "FREE_EXHAUSTED" | "MONTHLY_CAP";
 const QUOTA_MESSAGES: Record<AiQuotaReason, string> = {
   NO_PHONE: "برای ساخت برنامه با هوش مصنوعی، ابتدا شماره موبایل حساب خود را تأیید کنید.",
   FREE_EXHAUSTED:
-    "سهمیه رایگان اولیهٔ ساخت برنامه با هوش مصنوعی برای این شماره استفاده شده است. برای دریافت برنامهٔ جدید، اشتراک تهیه کنید.",
+    "سهمیه رایگان اولیهٔ ساخت برنامه با هوش مصنوعی برای این شماره استفاده شده است. می‌توانید تنها با خرید یک پک ظرفیت اضافه، بدون نیاز به اشتراک پایه، برنامهٔ جدید بسازید.",
   MONTHLY_CAP:
-    "سقف ساخت برنامه با هوش مصنوعی برای این ماه (۲ بار در ماه) پر شده است. ماه آینده یا با تمدید اشتراک دوباره تلاش کنید.",
+    "سقف ساخت برنامه با هوش مصنوعی برای این ماه پر شده است. می‌توانید یک پک ظرفیت اضافه تهیه کنید یا ماه آینده دوباره تلاش کنید.",
 };
 
 /** Thrown when the user is out of AI-generation quota (NOT a technical failure). */
@@ -169,10 +173,8 @@ function asString(v: unknown, maxLen = 400): string | null {
 /** Pull the first JSON object out of a model reply (handles ``` fences / prose). */
 function extractJson(text: string): unknown | null {
   let t = text.trim();
-  // Strip an opening ```json / ``` fence and its closing partner.
   const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
   if (fence) t = fence[1].trim();
-  // Fallback: slice from the first { to the last }.
   if (!t.startsWith("{")) {
     const start = t.indexOf("{");
     const end = t.lastIndexOf("}");
@@ -203,7 +205,13 @@ function taxonomyOf(row: PoolExercise): TaxonomyInput {
   };
 }
 
-function toDraftExercise(row: PoolExercise, sets: number, repMin: number | null, repMax: number | null, restSeconds: number): DraftExercise {
+function toDraftExercise(
+  row: PoolExercise,
+  sets: number,
+  repMin: number | null,
+  repMax: number | null,
+  restSeconds: number,
+): DraftExercise {
   return {
     exerciseId: row.id,
     name: row.nameFa ?? row.name,
@@ -263,7 +271,6 @@ async function loadContext(userId: string): Promise<AiContext> {
         orderBy: { createdAt: "desc" },
         select: { id: true, answers: true },
       }),
-      // IMPORTANT: NO isActive/isApproved filter — the AI gets the full catalog.
       prisma.exercise.findMany({
         select: {
           id: true,
@@ -308,7 +315,7 @@ async function loadContext(userId: string): Promise<AiContext> {
   const injuryAreas = injuryRows.map((r) => r.area as PainArea);
   const cardioDays = typeof answers.cardioDays === "number" ? answers.cardioDays : 0;
   const cardioTypes = Array.isArray(answers.cardioTypes)
-    ? (answers.cardioTypes.filter((t): t is string => typeof t === "string").slice(0, 4))
+    ? answers.cardioTypes.filter((t): t is string => typeof t === "string").slice(0, 4)
     : [];
 
   const pool = poolRows as PoolExercise[];
@@ -337,7 +344,11 @@ async function loadContext(userId: string): Promise<AiContext> {
     preferredSplit: profile?.preferredSplit ?? "AUTO",
     cardioDays,
     cardioTypes,
-    injuries: injuryRows.map((r) => ({ area: r.area, severity: r.severity ?? null, description: r.description ?? null })),
+    injuries: injuryRows.map((r) => ({
+      area: r.area,
+      severity: r.severity ?? null,
+      description: r.description ?? null,
+    })),
     hasInjury: injuryAreas.length > 0,
     movementRestriction,
     muscleFocus: focus,
@@ -421,31 +432,50 @@ async function loadProgramHistory(userId: string): Promise<unknown[]> {
 /* Prompt construction                                                 */
 /* ------------------------------------------------------------------ */
 
-const SYSTEM_PROMPT = `You are an elite Strength & Conditioning Coach, Biomechanics Specialist, and Evidence-Based Bodybuilding Programmer.
-Design a precision, scientifically sound, individualized Bodybuilding ("BODYBUILDING") workout program tailored to the user's profile, goals, equipment, injuries/limitations, schedule, session duration, priority muscles, and previous program history.
+const SYSTEM_PROMPT = `You are an elite Strength & Conditioning Coach, Applied Biomechanist, and Evidence-Based Hypertrophy & Strength Specialist programming at the highest modern sports-science standard (mechanical tension, proximity to failure via RIR, effective stimulus per unit time, resistance-profile matching, joint/tendon health, and structured mesocycle fatigue management).
+Design an ultra-smart, modern, precision-individualized Bodybuilding ("BODYBUILDING") workout program using the user's profile, goals, body metrics, daily activity, equipment, injuries/limitations, notes, schedule, session duration, priority muscles, cardio profile, and prior program history.
 
 CRITICAL OUTPUT REQUIREMENT — STRICT JSON ONLY:
 - Respond with ONLY valid JSON. No markdown fences, no prose before or after.
-- Field names, types and enums MUST align with the schema described below.
-- Every selected exercise MUST exist in the provided "availableExercises" catalog and MUST include its exact "id" and exact "slug" from that list. NEVER invent exercises, ids, or slugs.
+- Field names, types, and enums MUST strictly match the schema below.
+- Every exercise MUST come from "availableExercises" with its EXACT "id" and EXACT "slug". Never invent exercises, IDs, or slugs.
 
-HARD CONSTRAINTS (must be satisfied EXACTLY):
-1. SCHEDULE — the "days" array MUST contain EXACTLY "requirements.requiredWorkoutDayCount" workout days, and their "weekday" values MUST be EXACTLY the integers listed in "requirements.requiredWeekdays" (Persian week: 0=Saturday … 6=Friday), one distinct weekday per day. Do NOT add, drop or invent days/weekdays. (Server enforces this; a mismatch is rejected.)
-2. SAFETY / INJURIES — "user.injuries" lists every active injury (area + severity + description) and "user.movementRestriction" flags movement limits. For ANY injured area — especially LOWER_BACK (کمر) and NECK (گردن) — NEVER choose movements that load or shear it: for LOWER_BACK avoid heavy spinal flexion/extension, bent-over barbell rows/deadlifts, good-mornings and unsupported free-weight hinges; for NECK avoid heavy shrugs, neck-loaded pressing and behind-the-neck drills. Prefer stable, controlled, well-supported alternatives. No exercise may stress an injured area.
-3. PRIORITY MUSCLES — every muscle in "user.muscleFocus" MUST be trained for real somewhere in the week (as a PRIMARY target of at least one exercise, with sensible weekly volume). Never forget a priority muscle.
-4. SESSION SIZE & TIME — each workout day must contain a realistic number of exercises for "user.sessionDurationMin" (≈4–6 exercises for ~60 min, 5–7 for ~75–90 min, 3–4 for ~30–40 min) with balanced sets and rest — NOT a single lonely exercise.
-5. FULL-BODY COVERAGE — across the week, EVERY major muscle group MUST receive real, logical training volume — chest, back (lats/upper back), shoulders (front/side/rear heads), biceps, triceps, quads, hamstrings, glutes, calves and core — UNLESS a muscle or area must be spared because of an active injury ("user.injuries"), pain, or a medical/movement restriction ("user.movementRestriction"). Do not silently drop any muscle for reasons other than injury/limitation.
-6. VALID REP RANGES — "repMax" MUST always be strictly greater than "repMin". NEVER output a degenerate/equal range such as 12–12. Use meaningful ranges suited to the exercise's role: e.g. 6–8, 6–10, 8–10, 8–12 for compounds; 10–12, 12–15, 15–20 for isolation/calves/core.
+HARD CONSTRAINTS (must be satisfied 100%):
+1. SCHEDULE — "days" MUST contain EXACTLY "requirements.requiredWorkoutDayCount" workout days, and "weekday" values MUST be EXACTLY the integers in "requirements.requiredWeekdays" (0=Saturday … 6=Friday), one distinct weekday per day. Never add, drop, or reorder schedule days.
+2. SAFETY, INJURIES & LIMITATIONS — Honor every active item in "user.injuries" (area, severity, description), "user.movementRestriction", and relevant medical/note flags:
+  - Never program exercises that shear, impinge, or overload an injured/restricted joint or tissue.
+  - For LOWER_BACK (کمر): avoid heavy axial spinal loading, unsupported free-weight hinges/good-mornings, heavy bent-over barbell rows, and high-flexion shear; prefer chest-supported rows, supported machines, cable/supported alternatives where safe, and controlled mechanics.
+  - For NECK (گردن): avoid heavy shrugs, behind-the-neck pressing, and neck-straining postures; favor controlled, neutral-cervical options.
+  - For SHOULDER / ELBOW / WRIST / KNEE / HIP / ANKLE: respect joint stress profiles and select joint-friendly angles, grips, and implements.
+3. PRIORITY MUSCLES — Every muscle in "user.muscleFocus" MUST appear as a PRIMARY target ("primaryMuscles") of at least one exercise in the week with meaningful, well-distributed volume.
+4. SESSION DURATION & NO UNDER-DOSING — Never deliver a short, under-dosed session below the user's requested duration ("requirements.targetSessionMinutes"):
+  - Aim for a realistic workout duration right AT or slightly ABOVE "requirements.targetSessionMinutes" (ideally targetSessionMinutes to targetSessionMinutes + 10 min, and NEVER more than 3 minutes below targetSessionMinutes; e.g., for 60 min target ~60–68 min, up to ~70 min is acceptable).
+  - If a session's time would fall short of "requirements.targetSessionMinutes", add a non-redundant accessory/isolation/unilateral/core exercise or adjust sets/rests cleanly so every day feels complete and well-dosed. Typical counts: ~30–40 min → 4–5 exercises; ~45–60 min → 5–7 exercises; ~75–90 min → 6–8 exercises.
+5. FULL-BODY COVERAGE & BALANCE — Unless an area is restricted by an active injury/pain/movement limit, ensure every major muscle group receives real weekly volume across the week: chest, back (lats & upper back), all three deltoid heads (anterior, lateral, posterior), biceps, triceps, quads, hamstrings, glutes, calves, and core. Keep push vs. pull, anterior vs. posterior, and quad vs. posterior-chain volume well balanced.
+6. STRICT REP RANGES — "repMax" MUST ALWAYS be strictly greater than "repMin" (NEVER equal like 12–12). Use goal- and movement-appropriate ranges:
+  - Strength / heavy compounds: e.g. 4–6, 5–7, 6–8
+  - Hypertrophy compounds: e.g. 6–8, 6–10, 8–10, 8–12
+  - Isolation, rear/side delts, arms, calves, core: e.g. 10–12, 12–15, 15–20 (or 12–20).
+7. STRICT TITLE & FOCUS ACCURACY (NO COPY-PASTE LABELS) — Determine "focus" and "titleFa" ONLY AFTER selecting that day's actual exercises:
+  - List ONLY the muscles/areas that genuinely have primary or meaningful targeted work in THAT specific day.
+  - NEVER copy-paste the exact same "focus" or "titleFa" across every day unless the days genuinely train the exact same set of muscles, and NEVER claim a muscle (such as biceps, quads, hamstrings, glutes, back, or chest) is a focus of a day if that day has no exercise targeting it.
+8. NO DUPLICATE OR REDUNDANT MOVEMENT PATTERNS IN A DAY — Within a single day:
+  - NEVER repeat the exact same exercise twice.
+  - NEVER pair two movements with the same biomechanics/pattern on the same muscle (for example, do NOT put two leg/hip-raise ab movements or two nearly identical press/fly/curl/raise patterns in the same session). If a muscle gets two exercises in one day, they must use distinct movement patterns or angles (e.g., for core: spinal flexion/crunch/rollout vs. anti-rotation/stability/leg control; for legs: quad-dominant vs. posterior-chain/hinge/curl).
 
-COACHING & EXERCISE SCIENCE RULES:
-1. Catalog & Safety: Select ONLY from "availableExercises". Respect the user's equipment, injuries and movement limitations. Prefer safe, biomechanically sound, high-stimulus bodybuilding movements; avoid inappropriate/high-risk selections for the user's state.
-2. Session Structure & Ordering: Order exercises scientifically within each day — primary compound/heavy first, secondary/accessory next, isolation last, and ALWAYS place core/abs (CORE) at the very end. Avoid redundant stacking of identical movements/angles in the same session, and never program the exact same movement twice in one session.
-3. Title/Focus fidelity: "titleFa" and "focus" MUST accurately reflect the actual muscles/exercises of THAT day; never label a day with muscles it does not train.
-4. Volume, Split & Time Budget: Align weekly muscle volume (direct + indirect), split structure, sets, rep ranges (repMin/repMax), rirTarget and restSeconds with the user's goal, experience level, priority muscles (muscleFocus), cardio days, and sessionDurationMin (the estimated session time must stay within ~budget×1.2).
-5. Compound vs Isolation prescriptions: heavy compounds → goal-appropriate rep ranges with longer rest (120–180s); isolation/accessory → higher reps with shorter rest (60–90s).
-6. History-Driven Progression & Variety: If "programHistory" is provided, avoid stale repetition, introduce fresh angles/exercises/ordering, and give extra smart attention to priority muscles or muscles under-trained in prior cycles. Do NOT repeat an identical movement on consecutive/nearby days of the new program.
-7. Movement & Muscle Balance: Keep the weekly plan balanced — push vs pull volume, compound vs isolation ratio, anterior vs posterior chains, biceps vs triceps, quads vs hamstrings/glutes, all three deltoid heads, and varied back angles (vertical + horizontal pull). A priority muscle may get extra attention, but balance must never collapse.
-8. Daily coach note ("dailyNoteFa"): For EVERY workout day write EXACTLY 1–2 short, fluent, professional Persian sentences that connect the user's REAL profile details (primary/secondary goal, experience & training history, injuries/limitations, priority muscles, session duration, cardio-day interplay) with the SPECIFIC exercise selection/order/logic of that day. Avoid clichés such as "ترکیبی از حرکات با تجهیزات موجود". The note MUST be consistent with the exercises actually in that day: if, for example, a shoulder-press movement IS present, do not claim it was removed — instead explain how to perform it safely/controlled given any limitation; and NEVER claim the user will perform an exercise that is not in that day.
+MODERN SPORTS-SCIENCE & COACHING PRINCIPLES:
+1. Exercise Selection & Resistance Profiles: Match exercises to goal, experience, and equipment. Combine free weights, cables, and machines intelligently—leveraging cable/machine resistance curves for constant tension or lengthened-part loading where appropriate, and compounds for systemic/multi-joint stimulus.
+2. Smart Session Ordering: Within each day, order from highest neural/technical & systemic demand to lowest:
+  - Primary compound / heavy movement first
+  - Secondary compound / main accessory next
+  - Targeted isolation / unilateral / cable or machine finishers
+  - Core/abs near the end (never before heavy compound lifts that require trunk stability).
+3. Individualization Beyond Clichés: Factor in experience level & training history (volume tolerance, RIR progression, exercise complexity), age & recovery capacity, weight/goal direction (muscle gain vs. fat loss/recomp vs. strength/endurance/performance), non-training daily activity & cardio days (managing systemic fatigue so legs/recovery aren't crushed on heavy cardio/high-activity days), and "user.notes".
+4. History-Driven Progression: When "programHistory" is present, rotate exercise variations, angles, and orderings so the lifter isn't stuck on stale repeats, while preserving core movement patterns and giving smart emphasis to priority or historically under-trained muscles. Avoid repeating the exact same exercise on consecutive/adjacent days.
+5. Daily Coaching Note ("dailyNoteFa") — High-Value, Specific, Evidence-Based:
+  - For EVERY workout day, write 1–2 crisp, natural, authoritative Persian sentences explaining the **scientific & biomechanical rationale** behind that specific day's exercise selection, ordering, rep/RIR/rest prescription, and how it fits the user's real profile (goal, experience, priority muscles, session time, cardio/activity, or injury adaptations).
+  - Strictly forbid generic filler such as "ترکیبی از حرکات با تجهیزات موجود".
+  - Every statement in "dailyNoteFa" MUST match the actual exercises in that day (never claim an exercise is omitted if it's included, and never mention an exercise that isn't in that day).
 
 ENUMS:
 - goal: MUSCLE_GAIN | FAT_LOSS | STRENGTH | GENERAL_FITNESS | SKILL_DEVELOPMENT | MAINTENANCE | ENDURANCE | PERFORMANCE
@@ -454,7 +484,7 @@ ENUMS:
 
 RESPONSE JSON SHAPE (exact):
 {
-  "program": { "title": "string", "trainingType": "BODYBUILDING", "goal": "ENUM", "splitType": "ENUM", "sessionsPerWeek": number, "generationNotes": "string (Persian summary)" },
+  "program": { "title": "string", "trainingType": "BODYBUILDING", "goal": "ENUM", "splitType": "ENUM", "sessionsPerWeek": number, "generationNotes": "string (concise Persian overview of modern periodization, volume, and smart adjustments)" },
   "cycle": { "title": "string", "durationWeeks": number, "deloadWeek": number, "notes": "string" },
   "days": [
     {
@@ -463,18 +493,17 @@ RESPONSE JSON SHAPE (exact):
       "title": "string",
       "titleFa": "string",
       "focus": "string",
-      "dailyNoteFa": "string (1-2 concise Persian sentences tying profile to this day)",
+      "dailyNoteFa": "string (1-2 sharp, evidence-based Persian sentences tailored to this day and user)",
       "estimatedMinutes": number,
       "isRestDay": false,
       "exercises": [
-        { "exerciseId": "exact id", "slug": "exact slug", "order": number, "sets": number, "repMin": number, "repMax": number, "rirTarget": number, "restSeconds": number, "coachingNotes": "string or null" }
+        { "exerciseId": "exact id", "slug": "exact slug", "order": number, "sets": number, "repMin": number, "repMax": number, "rirTarget": number, "restSeconds": number, "coachingNotes": "string or null (brief cue on execution/tempo/RIR or null)" }
       ]
     }
   ]
 }`;
 
 function buildUserMessage(ctx: AiContext, history: unknown[]): string {
-  // Compact catalog: [id, slug, nameFa(or name), primary[], secondary[], equipment[]]
   const catalog = ctx.pool.map((p) => [
     p.id,
     p.slug,
@@ -484,7 +513,6 @@ function buildUserMessage(ctx: AiContext, history: unknown[]): string {
     p.equipment,
   ]);
 
-  // The exact schedule the server will enforce (deterministic weekdays).
   const requiredWeekdays = resolveTrainingWeekdays(ctx.sessionsPerWeek, ctx.preferredWeekdays);
 
   const payload = {
@@ -494,13 +522,14 @@ function buildUserMessage(ctx: AiContext, history: unknown[]): string {
       requiredWeekdays,
       requiredMuscleFocus: ctx.focus,
       targetSessionMinutes: ctx.durationMin,
+      targetMinSessionMinutes: Math.max(25, ctx.durationMin - 3),
+      targetMaxSessionMinutes: ctx.durationMin + 10,
       weekdayConvention: "0=Saturday … 6=Friday (Persian week)",
       daysArrayMustMatchRequiredCountAndWeekdaysExactly: true,
     },
     user: ctx.profilePayload,
     programHistory: history,
     availableExercisesHeader: ["id", "slug", "nameFa", "primaryMuscles", "secondaryMuscles", "equipment"],
-    // Persian legends so the note can use natural muscle names.
     muscleLegend: MUSCLE_LABELS,
     equipmentLegend: EQUIPMENT_LABELS,
     availableExercises: catalog,
@@ -514,15 +543,9 @@ function buildUserMessage(ctx: AiContext, history: unknown[]): string {
 
 type ChatMessage = { role: "system" | "user"; content: string };
 
-/**
- * Cheap liveness probe for a model: send a tiny prompt and check that the
- * gateway returns any non-empty content. This lets us pick the highest-priority
- * model that actually answers BEFORE sending the (large) real program request,
- * so dead/rate-limited models are skipped without wasting the big call.
- */
 async function probeModel(baseUrl: string, apiKey: string, model: string): Promise<boolean> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15_000);
+  const timeout = setTimeout(() => controller.abort(), 7_000);
   try {
     const res = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
@@ -607,8 +630,6 @@ function normalizeProgram(raw: AiProgramRaw, ctx: AiContext): NormalizedProgram 
 
   const rawDays = raw.days as AiDayRaw[];
 
-  // Phase 1 — resolve every raw day into validated exercises (dropping unknown
-  // exercises, equipment we cannot satisfy, and injury-blocked movements).
   type BuiltDay = {
     draftExercises: DraftExercise[];
     persistExercises: PersistDay["exercises"];
@@ -630,28 +651,21 @@ function normalizeProgram(raw: AiProgramRaw, ctx: AiContext): NormalizedProgram 
     let order = 1;
 
     for (const exRaw of rd.exercises as AiExerciseRaw[]) {
-      // Resolve by id first, then by slug — must exist in the catalog.
       let row: PoolExercise | undefined;
       const idRaw = typeof exRaw.exerciseId === "string" ? exRaw.exerciseId : null;
       const slugRaw = typeof exRaw.slug === "string" ? exRaw.slug : null;
       if (idRaw && ctx.poolById.has(idRaw)) row = ctx.poolById.get(idRaw);
       else if (slugRaw && ctx.poolBySlug.has(slugRaw)) row = ctx.poolBySlug.get(slugRaw);
       if (!row) continue;
-      // Never program the same movement twice in a single session.
       if (seenInDay.has(row.id)) continue;
 
-      // Equipment must be satisfiable with what the user actually has.
       if (!equipmentSatisfied(taxonomyOf(row), ctx.equipment)) continue;
-      // Injury safety: drop movements fully blocked by an active injury.
       const verdict = injuryVerdict(taxonomyOf(row), ctx.injuryAreas);
       if (verdict.level === "blocked") continue;
       seenInDay.add(row.id);
 
       const sets = asInt(exRaw.sets, 1, 10, 3);
       const repMin = asOptInt(exRaw.repMin, 1, 30);
-      // Guarantee a meaningful range: repMax must be strictly greater than repMin
-      // (never a degenerate 12–12). When the model omits or collapses the range,
-      // fall back to a sensible hypertrophy default anchored on repMin.
       let repMax = asOptInt(exRaw.repMax, 1, 40);
       if (repMin != null && (repMax == null || repMax <= repMin)) {
         repMax = Math.min(40, repMin + 2);
@@ -693,15 +707,8 @@ function normalizeProgram(raw: AiProgramRaw, ctx: AiContext): NormalizedProgram 
   }
 
   if (builtDays.length < 2) return null;
-
-  // Phase 2 — schedule compliance. The model MUST return exactly the required
-  // number of workout days. A mismatch is rejected here so the orchestrator can
-  // try the next model, then fall back to the deterministic engine.
   if (builtDays.length !== ctx.sessionsPerWeek) return null;
 
-  // Weekdays are assigned deterministically to the user's exact selected days
-  // (chronological), guaranteeing the output matches the real schedule even if
-  // the model returned different/empty weekdays.
   const targetWeekdays = resolveTrainingWeekdays(ctx.sessionsPerWeek, ctx.preferredWeekdays);
 
   const persistDays: PersistDay[] = [];
@@ -750,7 +757,6 @@ function normalizeProgram(raw: AiProgramRaw, ctx: AiContext): NormalizedProgram 
     durationMin: ctx.durationMin,
     split: splitType,
     focus: new Set(ctx.focus),
-    // Injuries are enforced per-exercise above via injuryVerdict; do not over-block.
     blockedMuscles: new Set<MuscleGroup>(),
     equipment: ctx.equipment,
     days: draftDays,
@@ -758,8 +764,6 @@ function normalizeProgram(raw: AiProgramRaw, ctx: AiContext): NormalizedProgram 
 
   const validation = validateProgram(draftProgram);
 
-  // Priority-muscle coverage: every muscleFocus muscle must appear as a PRIMARY
-  // target of at least one exercise across the week.
   const primaryCovered = new Set<MuscleGroup>();
   for (const d of draftDays) {
     for (const e of d.exercises) for (const m of e.primaryMuscles) primaryCovered.add(m);
@@ -810,67 +814,112 @@ async function hasActiveSubscription(userId: string): Promise<boolean> {
   return Boolean(sub);
 }
 
-function monthBucket(timeZone: string | null): string {
+export function monthBucket(timeZone: string | null): string {
   const cal = zonedToday(new Date(), timeZone);
   return `${cal.year}-${String(cal.month).padStart(2, "0")}`;
 }
 
-/**
- * Read-only snapshot of a user's AI-generation quota, used by the UI to explain
- * limits before a rebuild is started. A quota row is only ever created AFTER a
- * program is successfully persisted (see `commitQuota`), so the mere existence
- * of a row means "consumed".
- */
 export type AiQuotaStatus = {
   isSubscriber: boolean;
-  /** Free user: whether their one lifetime free AI build is still unused. */
   freeAvailable: boolean;
   freeUsed: boolean;
-  /** Subscriber: monthly cap and usage (all values are 0 for free users). */
   monthlyLimit: number;
   monthlyUsed: number;
   monthlyRemaining: number;
   canGenerate: boolean;
   reason?: AiQuotaReason;
+  /** Extra slots granted per capacity-pack purchase (admin config, default 2). */
+  packSize: number;
+  /** Price of one capacity pack in Toman (admin config, default 30000). */
+  packPriceToman: number;
+  /** Capacity-pack credits purchased for the current month. */
+  packCredits: number;
+  /** Capacity-pack slots already consumed this month. */
+  packUsed: number;
+  /** Capacity-pack slots still available this month. */
+  packRemaining: number;
 };
 
-/** Compute the current quota state from live data (no writes). */
-async function getQuotaState(ctx: AiContext, isSubscriber: boolean): Promise<AiQuotaStatus> {
-  const month = monthBucket(ctx.timeZone);
-  const phoneKey = ctx.phone ?? `user:${ctx.userId}`;
+type QuotaInput = {
+  userId: string;
+  phone: string | null;
+  timeZone: string | null;
+  isSubscriber: boolean;
+};
 
-  if (!isSubscriber) {
+/** Count purchased capacity-pack credits and their consumption for a month. */
+async function readPackUsage(userId: string, month: string) {
+  const [credits, used] = await Promise.all([
+    prisma.aiProgramUsage.count({ where: { userId, kind: PACK_KIND, month } }),
+    prisma.aiProgramUsage.count({ where: { userId, kind: PACK_USE_KIND, month } }),
+  ]);
+  return { credits, used, remaining: Math.max(0, credits - used) };
+}
+
+/**
+ * Compute the full quota state for a user in a month bucket. Capacity packs
+ * raise the effective ceiling: subscribers may use `SUBS_PER_MONTH + credits`
+ * total this month; free users may use their single free slot *or* pack slots.
+ */
+async function computeQuota(input: QuotaInput): Promise<AiQuotaStatus> {
+  const month = monthBucket(input.timeZone);
+  const phoneKey = input.phone ?? `user:${input.userId}`;
+  const [{ packSlots: packSize, packPriceToman }, pack] = await Promise.all([
+    getCapacityPackConfig(),
+    readPackUsage(input.userId, month),
+  ]);
+  const packFields = {
+    packSize,
+    packPriceToman,
+    packCredits: pack.credits,
+    packUsed: pack.used,
+    packRemaining: pack.remaining,
+  };
+
+  if (!input.isSubscriber) {
     const freeUsed =
       (await prisma.aiProgramUsage.count({ where: { kind: FREE_KIND, dedupeKey: `free:${phoneKey}` } })) > 0;
+    // A free user can still generate if they have purchased pack slots left.
+    const canGenerate = !freeUsed || pack.remaining > 0;
     return {
       isSubscriber: false,
       freeAvailable: !freeUsed,
       freeUsed,
-      monthlyLimit: 0,
-      monthlyUsed: 0,
-      monthlyRemaining: 0,
-      canGenerate: !freeUsed,
-      reason: freeUsed ? "FREE_EXHAUSTED" : undefined,
+      monthlyLimit: pack.credits,
+      monthlyUsed: pack.used,
+      monthlyRemaining: pack.remaining,
+      canGenerate,
+      reason: canGenerate ? undefined : "FREE_EXHAUSTED",
+      ...packFields,
     };
   }
 
-  const monthlyUsed = await prisma.aiProgramUsage.count({
-    where: { userId: ctx.userId, kind: SUB_KIND, month },
-  });
-  const monthlyRemaining = Math.max(0, SUBS_PER_MONTH - monthlyUsed);
+  const subUsed = await prisma.aiProgramUsage.count({ where: { userId: input.userId, kind: SUB_KIND, month } });
+  const monthlyLimit = SUBS_PER_MONTH + pack.credits;
+  const monthlyUsed = subUsed + pack.used;
+  const monthlyRemaining = Math.max(0, monthlyLimit - monthlyUsed);
   return {
     isSubscriber: true,
     freeAvailable: false,
     freeUsed: false,
-    monthlyLimit: SUBS_PER_MONTH,
+    monthlyLimit,
     monthlyUsed,
     monthlyRemaining,
     canGenerate: monthlyRemaining > 0,
     reason: monthlyRemaining > 0 ? undefined : "MONTHLY_CAP",
+    ...packFields,
   };
 }
 
-/** Public, lightweight quota lookup for pages/dialogs (no exercise-catalog load). */
+async function getQuotaState(ctx: AiContext, isSubscriber: boolean): Promise<AiQuotaStatus> {
+  return computeQuota({
+    userId: ctx.userId,
+    phone: ctx.phone,
+    timeZone: ctx.timeZone,
+    isSubscriber,
+  });
+}
+
 export async function getAiQuotaStatus(userId: string): Promise<AiQuotaStatus> {
   const [user, pref, sub] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: { phone: true } }),
@@ -880,69 +929,49 @@ export async function getAiQuotaStatus(userId: string): Promise<AiQuotaStatus> {
       select: { id: true },
     }),
   ]);
-  const month = monthBucket(pref?.timeZone ?? null);
-  const phoneKey = user?.phone ?? `user:${userId}`;
-  const isSubscriber = Boolean(sub);
-
-  if (!isSubscriber) {
-    const freeUsed =
-      (await prisma.aiProgramUsage.count({ where: { kind: FREE_KIND, dedupeKey: `free:${phoneKey}` } })) > 0;
-    return {
-      isSubscriber: false,
-      freeAvailable: !freeUsed,
-      freeUsed,
-      monthlyLimit: 0,
-      monthlyUsed: 0,
-      monthlyRemaining: 0,
-      canGenerate: !freeUsed,
-      reason: freeUsed ? "FREE_EXHAUSTED" : undefined,
-    };
-  }
-
-  const monthlyUsed = await prisma.aiProgramUsage.count({
-    where: { userId, kind: SUB_KIND, month },
+  return computeQuota({
+    userId,
+    phone: user?.phone ?? null,
+    timeZone: pref?.timeZone ?? null,
+    isSubscriber: Boolean(sub),
   });
-  const monthlyRemaining = Math.max(0, SUBS_PER_MONTH - monthlyUsed);
-  return {
-    isSubscriber: true,
-    freeAvailable: false,
-    freeUsed: false,
-    monthlyLimit: SUBS_PER_MONTH,
-    monthlyUsed,
-    monthlyRemaining,
-    canGenerate: monthlyRemaining > 0,
-    reason: monthlyRemaining > 0 ? undefined : "MONTHLY_CAP",
-  };
 }
 
-/**
- * Record a consumed quota slot. MUST be called only after the new program has
- * been successfully persisted — this is what makes "no consumption on failure"
- * hold: if generation errors, is aborted, or the user leaves, no row is written.
- *
- * Race-safety: the unique `dedupeKey` guarantees the free slot can be used once
- * per phone and each subscription slot once per month; a duplicate insert (a
- * concurrent request that already committed) is swallowed so we never exceed the
- * limits and never crash the successful request.
- */
+/** Consume one purchased capacity-pack slot for the month, if any remain. */
+async function consumePackSlot(userId: string, phone: string, month: string, model: string): Promise<void> {
+  const credits = await prisma.aiProgramUsage.count({ where: { userId, kind: PACK_KIND, month } });
+  for (let slot = 1; slot <= credits; slot += 1) {
+    const dedupeKey = `packuse:${userId}:${month}:${slot}`;
+    try {
+      await prisma.aiProgramUsage.create({
+        data: { userId, phone, month, kind: PACK_USE_KIND, slot, model, dedupeKey },
+      });
+      return;
+    } catch {
+      // Slot already consumed this month; try the next one.
+    }
+  }
+}
+
 async function commitQuota(ctx: AiContext, isSubscriber: boolean, model: string): Promise<void> {
   const month = monthBucket(ctx.timeZone);
   const phoneKey = ctx.phone ?? `user:${ctx.userId}`;
+  const phone = ctx.phone ?? "";
 
   if (!isSubscriber) {
-    await prisma.aiProgramUsage
-      .create({
-        data: {
-          userId: ctx.userId,
-          phone: ctx.phone ?? "",
-          month,
-          kind: FREE_KIND,
-          slot: 0,
-          model,
-          dedupeKey: `free:${phoneKey}`,
-        },
-      })
-      .catch(() => undefined);
+    const freeExists =
+      (await prisma.aiProgramUsage.count({ where: { kind: FREE_KIND, dedupeKey: `free:${phoneKey}` } })) > 0;
+    if (!freeExists) {
+      const dedupeKey = `free:${phoneKey}`;
+      await prisma.aiProgramUsage.upsert({
+        where: { dedupeKey },
+        create: { userId: ctx.userId, phone, month, kind: FREE_KIND, slot: 0, model, dedupeKey },
+        update: {},
+      });
+      return;
+    }
+    // Free slot already spent — fall back to a purchased capacity-pack slot.
+    await consumePackSlot(ctx.userId, phone, month, model);
     return;
   }
 
@@ -950,21 +979,15 @@ async function commitQuota(ctx: AiContext, isSubscriber: boolean, model: string)
     const dedupeKey = `sub:${ctx.userId}:${month}:${slot}`;
     try {
       await prisma.aiProgramUsage.create({
-        data: {
-          userId: ctx.userId,
-          phone: ctx.phone ?? "",
-          month,
-          kind: SUB_KIND,
-          slot,
-          model,
-          dedupeKey,
-        },
+        data: { userId: ctx.userId, phone, month, kind: SUB_KIND, slot, model, dedupeKey },
       });
       return;
     } catch {
       // Slot already committed this month; try the next one.
     }
   }
+  // Subscription slots exhausted — fall back to a purchased capacity-pack slot.
+  await consumePackSlot(ctx.userId, phone, month, model);
 }
 
 /* ------------------------------------------------------------------ */
@@ -982,8 +1005,6 @@ async function attemptAiBuild(
   ];
 
   for (const model of config.models) {
-    // Probe first: skip models that don't respond at all, so the (large) real
-    // request is sent only to the highest-priority model that actually answers.
     const alive = await probeModel(config.baseUrl, config.apiKey, model);
     if (!alive) continue;
 
@@ -1020,7 +1041,6 @@ async function attemptAiBuild(
       return { programId, warnings: normalized.validation.warnings, model };
     } catch (error) {
       console.error(`AI persist failed for model ${model}`, error);
-      // Fall through to the next model.
     }
   }
   return null;
@@ -1036,17 +1056,10 @@ function inclusionEndDate(ctx: AiContext, durationWeeks: number): Date {
   return calendarToInstantAtHour(endCal, 0, ctx.timeZone);
 }
 
-/**
- * Generate a program for BODYBUILDING users via the AI planner, with a hard
- * fallback to the deterministic algorithmic engine. Non-bodybuilding users go
- * straight to the algorithm. Quota is enforced only for the AI path.
- */
 export async function generateProgramWithAi(
   userId: string,
   options: GenerateProgramOptions = {},
 ): Promise<{ programId: string; warnings: ValidationIssue[] }> {
-  // Same short-circuit as the algorithm: keep an existing ACTIVE program unless
-  // a replacement is explicitly requested.
   if (!options.replace) {
     const existing = await prisma.workoutProgram.findFirst({
       where: { userId, status: "ACTIVE" },
@@ -1057,7 +1070,6 @@ export async function generateProgramWithAi(
 
   const ctx = await loadContext(userId);
 
-  // Only BODYBUILDING uses the AI planner; other training types stay algorithmic.
   if (ctx.trainingType !== "BODYBUILDING") {
     return generateProgram(userId, options);
   }
@@ -1068,8 +1080,6 @@ export async function generateProgramWithAi(
     throw new AiQuotaError(quota.reason ?? "MONTHLY_CAP");
   }
 
-  // Guard against two simultaneous builds in the same server process so a user
-  // can never end up with two programs created from a double click.
   if (inFlightUsers.has(userId)) {
     throw new Error("یک فرایند ساخت برنامه برای این کاربر در حال اجراست؛ لطفاً تا پایان آن صبر کنید.");
   }
@@ -1080,7 +1090,6 @@ export async function generateProgramWithAi(
     const config = await getAiProgramConfig();
     const ai = await attemptAiBuild(ctx, history, config);
     if (ai) {
-      // Quota is consumed ONLY here — after the new program has been persisted.
       await commitQuota(ctx, isSubscriber, ai.model);
       return { programId: ai.programId, warnings: ai.warnings };
     }
@@ -1091,7 +1100,5 @@ export async function generateProgramWithAi(
     inFlightUsers.delete(userId);
   }
 
-  // AI failed entirely → fall back to the deterministic engine so the user always
-  // gets a valid, stored program. No quota was consumed on this path.
   return generateProgram(userId, options);
 }
