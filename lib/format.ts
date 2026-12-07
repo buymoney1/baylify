@@ -17,6 +17,11 @@ export function normalizePhone(input: string) {
     .replace(/^98(?=9)/, "0");
 }
 
+/** True for a normalized, valid Iranian mobile number (09xxxxxxxxx). */
+export function isValidIranMobile(input: string) {
+  return /^09\d{9}$/.test(normalizePhone(input));
+}
+
 const numberFormatter = new Intl.NumberFormat("fa-IR");
 const decimalFormatter = new Intl.NumberFormat("fa-IR", {
   maximumFractionDigits: 1,

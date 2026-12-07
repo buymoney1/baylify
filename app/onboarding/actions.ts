@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getSessionUserId, createSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { normalizePhone } from "@/lib/format";
+import { isValidIranMobile, normalizePhone } from "@/lib/format";
 import { validatePassword, hashPassword } from "@/lib/security";
 import { requestOtp, verifyOtp, peekOtp, otpDevBypass } from "@/lib/otp";
 import { sendOtpSms } from "@/lib/sms";
@@ -65,7 +65,7 @@ export async function requestOnboardingOtp(
   rawPhone: string,
 ): Promise<OtpRequestResult> {
   const phone = normalizePhone(String(rawPhone ?? ""));
-  if (!/^09\d{9}$/.test(phone)) {
+  if (!isValidIranMobile(phone)) {
     return { ok: false, error: "شماره موبایل معتبر وارد کنید. نمونه: ۰۹۱۲۳۴۵۶۷۸۹" };
   }
 
@@ -85,7 +85,8 @@ export async function requestOnboardingOtp(
       return { ok: false, error: sent.error };
     }
 
-    return { ok: true, devCode: sent.devCode ?? req.code };
+    // Only expose the code to the browser when the dev bypass is active.
+    return { ok: true, devCode: bypass ? req.code : sent.devCode };
   } catch (error) {
     console.error("requestOnboardingOtp failed", error);
     if (otpDevBypass()) return { ok: true, devCode: "000000" };
@@ -111,7 +112,7 @@ export async function verifyOnboardingOtpCode(input: {
   if (!otpDevBypass() && code.length !== 6) {
     return { ok: false, error: "کد تأیید ۶ رقمی را کامل وارد کنید." };
   }
-  if (!/^09\d{9}$/.test(phone)) {
+  if (!isValidIranMobile(phone)) {
     return { ok: false, error: "شماره موبایل معتبر وارد کنید." };
   }
   try {

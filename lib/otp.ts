@@ -12,11 +12,20 @@ function hashCode(code: string) {
 }
 
 /**
- * In development there is no real SMS provider, so OTP verification is bypassed
- * to keep local testing frictionless. Any code is accepted outside production.
+ * Local-testing escape hatch: outside production any code can be accepted.
+ *
+ * It is only enabled automatically when no real SMS provider is configured.
+ * As soon as `SMSIR_API_KEY` exists the real code is enforced, even in dev.
+ * Set `OTP_DEV_BYPASS=1` / `=0` to force it on or off explicitly.
  */
 export function otpDevBypass() {
-  return process.env.NODE_ENV !== "production";
+  if (process.env.NODE_ENV === "production") return false;
+
+  const flag = (process.env.OTP_DEV_BYPASS ?? "").trim().toLowerCase();
+  if (flag === "0" || flag === "false" || flag === "off") return false;
+  if (flag === "1" || flag === "true" || flag === "on") return true;
+
+  return !(process.env.SMSIR_API_KEY ?? "").trim();
 }
 
 export type RequestOtpResult =
@@ -89,17 +98,19 @@ export async function peekOtp(
     return { ok: true };
   }
 
+  // NOTE (MongoDB + Prisma): filtering on `consumedAt: null` does NOT match
+  // documents where the optional field was never written (Prisma omits null
+  // optionals), so the query silently returns nothing and every code looks
+  // "expired". We fetch the latest row and validate state in JS instead.
   const record = await prisma.otpCode.findFirst({
-    where: {
-      phone,
-      purpose,
-      consumedAt: null,
-      expiresAt: { gt: new Date() },
-    },
+    where: { phone, purpose },
     orderBy: { createdAt: "desc" },
   });
 
-  if (!record) {
+  if (!record || record.consumedAt) {
+    return { ok: false, error: "کد منقضی شده است. دوباره درخواست کنید." };
+  }
+  if (record.expiresAt.getTime() <= Date.now()) {
     return { ok: false, error: "کد منقضی شده است. دوباره درخواست کنید." };
   }
   if (record.attempts >= MAX_ATTEMPTS) {
@@ -126,17 +137,16 @@ export async function verifyOtp(
     return { ok: true };
   }
 
+  // See the note in peekOtp: avoid `consumedAt: null` (broken on MongoDB).
   const record = await prisma.otpCode.findFirst({
-    where: {
-      phone,
-      purpose,
-      consumedAt: null,
-      expiresAt: { gt: new Date() },
-    },
+    where: { phone, purpose },
     orderBy: { createdAt: "desc" },
   });
 
-  if (!record) {
+  if (!record || record.consumedAt) {
+    return { ok: false, error: "کد منقضی شده است. دوباره درخواست کنید." };
+  }
+  if (record.expiresAt.getTime() <= Date.now()) {
     return { ok: false, error: "کد منقضی شده است. دوباره درخواست کنید." };
   }
   if (record.attempts >= MAX_ATTEMPTS) {

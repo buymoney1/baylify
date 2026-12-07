@@ -34,7 +34,8 @@ export const SMS_EVENT_DEFS: SmsEventDef[] = [
     key: "auth.otp",
     title: "کد ورود / تأیید شماره",
     description: "کد یک‌بارمصرف ورود یا بازیابی رمز عبور",
-    variables: ["code"],
+    // SMS.ir pattern 197174 exposes the placeholder as `#CODE#`.
+    variables: ["CODE"],
     body: "کد ورود شما به ورزام: {{code}}\nاین کد را در اختیار دیگران قرار ندهید.",
   },
   {
@@ -151,8 +152,22 @@ export async function ensureSmsTemplates(): Promise<void> {
   );
 }
 
+/** Case-insensitive variable lookup (`CODE`, `code` and `Code` are equal). */
+function lookupVar(vars: Record<string, string>, name: string): string {
+  if (name in vars) return vars[name];
+  const lower = name.toLowerCase();
+  if (lower in vars) return vars[lower];
+  const upper = name.toUpperCase();
+  if (upper in vars) return vars[upper];
+  return "";
+}
+
 function renderBody(body: string, vars: Record<string, string>): string {
-  return body.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_m, name: string) => vars[name] ?? "");
+  return body.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_m, name: string) => lookupVar(vars, name));
+}
+
+function envValue(name: string): string {
+  return (process.env[name] ?? "").trim();
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -200,6 +215,12 @@ export async function sendEventSms(input: SendEventInput): Promise<SendEventResu
 
   const messageBody = renderBody(template.body, vars);
 
+  // OTPs may be configured purely from the environment, without an admin row.
+  const patternCode =
+    template.patternCode ||
+    (input.eventKey === "auth.otp" ? envValue("SMSIR_OTP_TEMPLATE_ID") : "") ||
+    null;
+
   // Reserve the dedupe key first so concurrent duplicates are rejected by the
   // unique index. The row starts as SKIPPED and is updated after delivery.
   let rowId: string;
@@ -210,7 +231,7 @@ export async function sendEventSms(input: SendEventInput): Promise<SendEventResu
         phone,
         eventKey: input.eventKey,
         templateTitle: template.title,
-        patternCode: template.patternCode ?? null,
+        patternCode: patternCode ?? null,
         provider: "smsir",
         status: "SKIPPED",
         error: "در حال ارسال",
@@ -247,7 +268,15 @@ export async function sendEventSms(input: SendEventInput): Promise<SendEventResu
     return { ok: true, skipped: true };
   }
 
-  const result = await deliver(cfg, template.patternCode, template.variables, vars, phone, messageBody);
+  const result = await deliver(
+    cfg,
+    patternCode,
+    template.variables,
+    vars,
+    phone,
+    messageBody,
+    input.eventKey,
+  );
   if (result.ok) {
     await prisma.smsMessage.update({
       where: { id: rowId },
@@ -276,10 +305,18 @@ async function deliver(
   vars: Record<string, string>,
   phone: string,
   messageBody: string,
+  eventKey?: string,
 ): Promise<{ ok: true; messageId?: string } | { ok: false; error: string }> {
   const templateId = Number(patternCode || cfg.defaultPatternId || 0);
   if (templateId > 0) {
-    const parameters = templateVars.map((name) => ({ name, value: vars[name] ?? "" }));
+    const otpParamName = envValue("SMSIR_OTP_PARAM_NAME");
+    const parameters = templateVars.map((name) => {
+      const paramName =
+        eventKey === "auth.otp" && name.toLowerCase() === "code" && otpParamName
+          ? otpParamName
+          : name;
+      return { name: paramName, value: lookupVar(vars, name) };
+    });
     const res = await smsirSendVerify(cfg, { mobile: phone, templateId, parameters });
     if (res.ok) return { ok: true, messageId: res.messageId };
     // Pattern failed (bad template id, etc.) — fall back to plain text if possible.

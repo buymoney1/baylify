@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { LoginForm } from "./login-form";
+import { LoginTabs } from "./login-tabs";
 
 export const metadata: Metadata = {
   title: "ورود | Varzam",
@@ -28,8 +28,8 @@ export default function LoginPage() {
           <ThemeToggle />
         </header>
 
-        <div className="mt-12">
-          <p className="text-sm font-semibold text-brand">Varzam</p>
+        <div className="mt-6">
+
           <h1 className="mt-2 text-3xl font-extrabold leading-tight text-ink">
             خوش برگشتی
           </h1>
@@ -39,7 +39,7 @@ export default function LoginPage() {
         </div>
 
         <div className="mt-8 rounded-[1.75rem] border border-line bg-surface p-5 shadow-[0_24px_60px_-40px_rgba(16,64,48,0.45)]">
-          <LoginForm />
+          <LoginTabs />
         </div>
 
         <p className="mt-auto pt-8 text-center text-xs leading-6 text-muted">

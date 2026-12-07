@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { decryptSecret, encryptSecret, hasSecret } from "@/lib/secret-box";
+import { decryptSecret, encryptSecret } from "@/lib/secret-box";
 
 /**
  * SMS.ir configuration, stored in `SystemSetting` (key `sms_config`). The API
@@ -34,6 +34,8 @@ export type SmsAdminView = {
   senderLine: string;
   defaultPatternId: string;
   signature: string;
+  /** Where the active API key came from. */
+  apiKeySource: "db" | "env" | "none";
 };
 
 type StoredShape = {
@@ -57,27 +59,57 @@ async function readStored(): Promise<StoredShape> {
   }
 }
 
-export async function getSmsConfig(): Promise<SmsConfig> {
-  const s = await readStored();
+function envValue(name: string): string {
+  return (process.env[name] ?? "").trim();
+}
+
+/**
+ * Merge the admin-saved row with environment variables. Values stored from the
+ * admin panel win; env vars are a deployment-friendly fallback (e.g. an OTP
+ * key set in `.env` works without touching the database).
+ */
+function resolveConfig(s: StoredShape) {
+  const storedKey = decryptSecret(s.apiKeyEnc);
+  const envKey = envValue("SMSIR_API_KEY");
+  const apiKey = storedKey || envKey;
+
   return {
-    enabled: s.enabled === true,
-    apiKey: decryptSecret(s.apiKeyEnc),
-    senderLine: typeof s.senderLine === "string" ? s.senderLine : "",
-    defaultPatternId: typeof s.defaultPatternId === "string" ? s.defaultPatternId : "",
-    signature: typeof s.signature === "string" ? s.signature : DEFAULT_SMS_CONFIG.signature,
+    enabled: typeof s.enabled === "boolean" ? s.enabled : Boolean(envKey),
+    apiKey,
+    senderLine:
+      (typeof s.senderLine === "string" ? s.senderLine : "") ||
+      envValue("SMSIR_SENDER_LINE"),
+    defaultPatternId:
+      typeof s.defaultPatternId === "string" ? s.defaultPatternId : "",
+    signature:
+      (typeof s.signature === "string" ? s.signature : "") ||
+      envValue("SMSIR_SIGNATURE") ||
+      DEFAULT_SMS_CONFIG.signature,
+    apiKeySource: storedKey ? ("db" as const) : envKey ? ("env" as const) : ("none" as const),
+  };
+}
+
+export async function getSmsConfig(): Promise<SmsConfig> {
+  const resolved = resolveConfig(await readStored());
+  return {
+    enabled: resolved.enabled,
+    apiKey: resolved.apiKey,
+    senderLine: resolved.senderLine,
+    defaultPatternId: resolved.defaultPatternId,
+    signature: resolved.signature,
   };
 }
 
 export async function getSmsAdminView(): Promise<SmsAdminView> {
-  const s = await readStored();
-  const apiKey = decryptSecret(s.apiKeyEnc);
+  const resolved = resolveConfig(await readStored());
   return {
-    enabled: s.enabled === true,
-    apiKeyConfigured: hasSecret(s.apiKeyEnc) || Boolean(apiKey),
-    apiKeyHint: apiKey ? `••••${apiKey.slice(-4)}` : "",
-    senderLine: typeof s.senderLine === "string" ? s.senderLine : "",
-    defaultPatternId: typeof s.defaultPatternId === "string" ? s.defaultPatternId : "",
-    signature: typeof s.signature === "string" ? s.signature : DEFAULT_SMS_CONFIG.signature,
+    enabled: resolved.enabled,
+    apiKeyConfigured: Boolean(resolved.apiKey),
+    apiKeyHint: resolved.apiKey ? `••••${resolved.apiKey.slice(-4)}` : "",
+    senderLine: resolved.senderLine,
+    defaultPatternId: resolved.defaultPatternId,
+    signature: resolved.signature,
+    apiKeySource: resolved.apiKeySource,
   };
 }
 
