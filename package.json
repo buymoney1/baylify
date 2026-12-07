@@ -2,8 +2,11 @@
   "name": "bodybuilding",
   "version": "0.1.0",
   "private": true,
+  "prisma": {
+    "schema": "./prisma/schema.prisma"
+  },
   "scripts": {
-    "postinstall": "prisma generate",
+    "postinstall": "prisma generate --schema=./prisma/schema.prisma",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
