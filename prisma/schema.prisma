@@ -1,4 +1,4 @@
-// ROOFORM — Prisma 6.19.3 / MongoDB Atlas
+// Varzam — Prisma 6.19.3 / MongoDB Atlas
 // File: prisma/schema.prisma
 // IMPORTANT:
 // - MongoDB uses ObjectId and `prisma db push` (not SQL migrations).
@@ -975,6 +975,10 @@ model PaymentTransaction {
   callbackPayload   Json?
   verifiedAt        DateTime?
   paidAt            DateTime?
+  refundedAt        DateTime?
+  refundAmountToman Int?
+  refundReason      String?
+  refundReferenceId String?
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
   user              User            @relation(fields: [userId], references: [id])
@@ -984,6 +988,56 @@ model PaymentTransaction {
   @@index([gateway, status])
   @@index([authority])
   @@index([referenceId])
+}
+
+// ------------------------------------------------------------------
+// SMS / notification delivery
+// ------------------------------------------------------------------
+
+enum SmsMessageStatus {
+  SENT
+  FAILED
+  SKIPPED
+}
+
+/// Per-event SMS template + enable flag. One row per event key. Managed from
+/// the admin panel; `patternCode` is the SMS.ir verify template id and `body` is
+/// the plain-text fallback with {{variable}} placeholders.
+model SmsTemplate {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  eventKey    String   @unique
+  title       String
+  description String?
+  patternCode String?
+  body        String
+  variables   String[]
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// Delivery history for every SMS attempt (event-driven or test). `dedupeKey`
+/// is unique so re-running an event can never send twice.
+model SmsMessage {
+  id                String           @id @default(auto()) @map("_id") @db.ObjectId
+  userId            String?          @db.ObjectId
+  phone             String
+  eventKey          String?
+  templateTitle     String?
+  patternCode       String?
+  provider          String           @default("smsir")
+  status            SmsMessageStatus @default(SENT)
+  providerMessageId String?
+  error             String?
+  messageBody       String?
+  variables         Json?
+  dedupeKey         String           @unique
+  createdAt         DateTime         @default(now())
+  sentAt            DateTime?
+
+  @@index([phone, createdAt])
+  @@index([eventKey])
+  @@index([status])
 }
 
 model AdminRole {
@@ -1049,6 +1103,9 @@ model SupportTicket {
   id          String       @id @default(auto()) @map("_id") @db.ObjectId
   userId      String       @db.ObjectId
   subject     String
+  /// Free-form topic key from lib/support (ACCOUNT, PAYMENT, ...). The Persian
+  /// label is resolved at render time so it can evolve without a migration.
+  category    String?
   status      TicketStatus @default(OPEN)
   priority    TicketPriority @default(NORMAL)
   createdAt   DateTime     @default(now())

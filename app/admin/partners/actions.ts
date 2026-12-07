@@ -9,6 +9,7 @@ import {
   audit,
   getAffiliateSettings,
 } from "@/lib/affiliate";
+import { sendEventSms } from "@/lib/sms-events";
 
 export type AdminActionState = { ok: boolean; error?: string } | null;
 
@@ -94,6 +95,31 @@ export async function reviewApplication(formData: FormData): Promise<void> {
     description: `Application ${decision}`,
     after: { decision, reason: reason || null },
   });
+
+  // Notify the applicant by SMS based on the decision (deduped per decision).
+  const smsName = application.firstName || "همراه";
+  const smsMap: Record<string, { key: string; vars: Record<string, string> }> = {
+    APPROVE: { key: "partner.application_approved", vars: { name: smsName } },
+    REJECT: {
+      key: "partner.application_rejected",
+      vars: { name: smsName, reason: reason || "در صورت نیاز می‌توانید دوباره درخواست دهید." },
+    },
+    NEEDS_CORRECTION: {
+      key: "partner.needs_correction",
+      vars: { name: smsName, reason: reason || "لطفاً اطلاعات درخواست را اصلاح کنید." },
+    },
+  };
+  const sms = smsMap[decision];
+  if (sms) {
+    await sendEventSms({
+      eventKey: sms.key,
+      phone: application.phone,
+      userId: application.userId,
+      variables: sms.vars,
+      dedupeKey: `${sms.key}:${id}`,
+    }).catch(() => undefined);
+  }
+
   revalidateAffiliate();
 }
 

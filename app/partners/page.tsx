@@ -21,7 +21,7 @@ import { faDate } from "@/lib/format";
 export const instant = false;
 
 const BENEFITS = [
-  { icon: BadgePercent, title: "کمیسیون از فروش اشتراک", desc: "از هر فروش موفق اشتراک بایلیفای کمیسیون دریافت می‌کنی." },
+  { icon: BadgePercent, title: "کمیسیون از فروش اشتراک", desc: "از هر فروش موفق اشتراک ورزام کمیسیون دریافت می‌کنی." },
   { icon: Link2, title: "لینک اختصاصی", desc: "لینک و کد معرف مخصوص خودت برای اشتراک‌گذاری در شبکه‌های اجتماعی." },
   { icon: BarChart3, title: "آمار دقیق فروش", desc: "کلیک، ثبت‌نام، فروش و نرخ تبدیل را لحظه‌ای ببین." },
   { icon: Wallet, title: "درآمد و تسویه", desc: "درآمدت را پیگیری کن و درخواست تسویه ثبت کن." },
@@ -58,13 +58,13 @@ export default async function PartnersLandingPage() {
 
       <header className="text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-bold text-brand">
-          <Users className="size-3.5" /> همکاری در فروش بایلیفای
+          <Users className="size-3.5" /> همکاری در فروش ورزام
         </span>
         <h1 className="mx-auto mt-4 max-w-2xl text-3xl font-extrabold leading-tight text-ink sm:text-4xl">
-          با معرفی بایلیفای، درآمد بساز
+          با معرفی ورزام، درآمد بساز
         </h1>
         <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-muted">
-          به شبکه همکاران فروش بایلیفای بپیوند. لینک اختصاصی بگیر، اشتراک معرفی کن و از هر فروش موفق
+          به شبکه همکاران فروش ورزام بپیوند. لینک اختصاصی بگیر، اشتراک معرفی کن و از هر فروش موفق
           کمیسیون دریافت کن.
         </p>
       </header>
@@ -119,7 +119,7 @@ export default async function PartnersLandingPage() {
         ) : partner ? (
           <div className="card flex flex-wrap items-center justify-between gap-3 p-6">
             <div>
-              <h2 className="text-lg font-extrabold text-ink">شما همکار بایلیفای هستید</h2>
+              <h2 className="text-lg font-extrabold text-ink">شما همکار ورزام هستید</h2>
               <p className="mt-1 text-sm text-muted">به داشبورد اختصاصی خود بروید و درآمدتان را مدیریت کنید.</p>
             </div>
             <Link href="/partner" className="inline-flex items-center gap-2 rounded-2xl bg-brand px-5 py-3 text-sm font-bold text-on-brand">

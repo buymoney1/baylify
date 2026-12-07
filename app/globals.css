@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------
- * Bylify — design tokens
+ * Varzam — design tokens
  * This file is the visual source of truth for the whole app.
  * Prefer these tokens (bg-canvas, text-ink, bg-brand, ...) over raw
  * hex values in components so future pages stay consistent.

@@ -1,7 +1,7 @@
 import Image from "next/image";
 
 /**
- * Canonical Bylify brand mark. Renders the shared `/logo.png` in a rounded
+ * Canonical Varzam brand mark. Renders the shared `/logo.png` in a rounded
  * badge so every header (home, app shell, login, exercise library) shows the
  * same logo instead of the old dumbbell glyph.
  */
@@ -21,7 +21,7 @@ export function BrandLogo({
     >
       <Image
         src="/logo.png"
-        alt="Bylify"
+        alt="Varzam"
         width={size}
         height={size}
         className="size-full object-contain"

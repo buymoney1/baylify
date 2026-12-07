@@ -27,7 +27,7 @@ export default async function PricingPage() {
 
       <header className="mb-8 text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-bold text-brand">
-          <ShieldCheck className="size-3.5" /> اشتراک بایلیفای
+          <ShieldCheck className="size-3.5" /> اشتراک ورزام
         </span>
         <h1 className="mt-4 text-3xl font-extrabold text-ink sm:text-4xl">
           مسیرت را به سطح بعد ببر
@@ -50,8 +50,8 @@ export default async function PricingPage() {
       ) : null}
 
       <p className="mx-auto mt-8 max-w-xl text-center text-[11px] leading-6 text-muted">
-        پرداخت در این نسخه به‌صورت دستی/آزمایشی ثبت می‌شود تا جریان خرید و کمیسیون قابل بررسی باشد.
-        اتصال درگاه پرداخت واقعی در مراحل بعدی انجام می‌شود.
+        پرداخت از طریق درگاه زیبال انجام می‌شود. تا زمانی که مدیر کلیدهای واقعی درگاه را فعال نکرده باشد،
+        پرداخت به‌صورت آزمایشی ثبت می‌شود تا جریان خرید و کمیسیون قابل بررسی باشد.
       </p>
     </div>
   );

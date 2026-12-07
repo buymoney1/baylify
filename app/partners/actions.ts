@@ -11,6 +11,7 @@ import {
   notifyAdmins,
   audit,
 } from "@/lib/affiliate";
+import { sendEventSms } from "@/lib/sms-events";
 
 export type ApplyState = { ok: boolean; error?: string } | null;
 
@@ -118,6 +119,15 @@ export async function submitPartnerApplication(
         description: "توسط متقاضی ثبت شد",
       }),
     ]);
+
+    // Notify the applicant by SMS (deduped per application; safe to fail).
+    await sendEventSms({
+      eventKey: "partner.application_submitted",
+      phone,
+      userId,
+      variables: { name: firstName },
+      dedupeKey: `partner.application_submitted:${application.id}`,
+    }).catch(() => undefined);
 
     revalidatePath("/partners");
     return { ok: true };

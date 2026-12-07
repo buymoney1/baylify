@@ -47,7 +47,7 @@ import type {
   TrainingLocation,
   TrainingType,
 } from "@prisma/client";
-import type { OnboardingAnswers } from "@/lib/onboarding";
+import type { OnboardingAnswers, BodyType } from "@/lib/onboarding";
 import {
   saveOnboardingStep,
   requestOnboardingOtp,
@@ -56,7 +56,7 @@ import {
   completeOnboarding,
 } from "./actions";
 
-const LAST_STEP = 18;
+const LAST_STEP = 19;
 const REVIEW_STEP = LAST_STEP - 1;
 
 type Opt<T extends string> = { value: T; label: string; desc?: string; icon: LucideIcon };
@@ -78,6 +78,34 @@ const GOAL_OPTIONS: Opt<FitnessGoal>[] = [
 const GENDER_OPTIONS: Opt<Gender>[] = [
   { value: "MALE", label: "مرد", icon: User },
   { value: "FEMALE", label: "زن", icon: Users },
+];
+
+type BodyTypeOption = {
+  value: BodyType;
+  image: string;
+  title: string;
+  desc: string;
+};
+
+const BODY_TYPE_OPTIONS: BodyTypeOption[] = [
+  {
+    value: "ECTOMORPH",
+    image: "-ectomorph",
+    title: "لاغر و کشیده",
+    desc: "معمولاً اندام لاغرتر و ظریف‌تری دارم. حتی وقتی زیاد غذا می‌خورم، به‌سختی وزن اضافه می‌کنم و عضله‌سازی برام کمی زمان‌بره.",
+  },
+  {
+    value: "MESOMORPH",
+    image: "-mesomorph",
+    title: "عضلانی و متناسب",
+    desc: "معمولاً بدنم فرم عضلانی و متناسب‌تری داره. نسبتاً راحت‌تر عضله می‌سازم و با تمرین منظم می‌تونم تغییرات خوبی در بدنم ایجاد کنم.",
+  },
+  {
+    value: "ENDOMORPH",
+    image: "-endomorph",
+    title: "درشت و مستعد افزایش وزن",
+    desc: "معمولاً بدنم راحت‌تر وزن اضافه می‌کنه و ممکنه چربی بیشتری ذخیره کنم. برای حفظ تناسب اندام، تغذیه و فعالیت منظم برام اهمیت بیشتری داره.",
+  },
 ];
 
 const EXPERIENCE_OPTIONS: Opt<ExperienceLevel>[] = [
@@ -125,7 +153,7 @@ const OBSTACLE_OPTIONS = [
 const DAY_LABELS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
 
 const SPLIT_BB: Opt<SplitType>[] = [
-  { value: "AUTO", label: "انتخاب خودکار", desc: "بایلیفای بهترین ساختار را برمی‌گزیند", icon: Sparkles },
+  { value: "AUTO", label: "انتخاب خودکار", desc: "ورزام بهترین ساختار را برمی‌گزیند", icon: Sparkles },
   { value: "FULL_BODY", label: "تمام بدن", desc: "هر جلسه کل بدن", icon: Users },
   { value: "UPPER_LOWER", label: "بالا / پایین", desc: "تفکیک اندام بالا و پایین", icon: Layers },
   { value: "PUSH_PULL_LEGS", label: "فشار / کشش / پا", desc: "سه‌گانه کلاسیک", icon: Shuffle },
@@ -133,7 +161,7 @@ const SPLIT_BB: Opt<SplitType>[] = [
 ];
 
 const SPLIT_CALI: Opt<SplitType>[] = [
-  { value: "AUTO", label: "انتخاب خودکار", desc: "بایلیفای بهترین ساختار را برمی‌گزیند", icon: Sparkles },
+  { value: "AUTO", label: "انتخاب خودکار", desc: "ورزام بهترین ساختار را برمی‌گزیند", icon: Sparkles },
   { value: "FULL_BODY", label: "تمام بدن", desc: "هر جلسه کل بدن", icon: Users },
   { value: "PUSH_PULL_LEGS", label: "فشار / کشش / پا", desc: "سه‌گانه کلاسیک", icon: Shuffle },
   { value: "SKILL_BASED", label: "مهارت‌محور", desc: "تمرکز روی مهارت‌ها و پیشرفت", icon: Trophy },
@@ -192,6 +220,7 @@ const LOC_LABEL: Record<string, string> = Object.fromEntries(LOCATION_OPTIONS.ma
 const SPLIT_LABEL: Record<string, string> = Object.fromEntries([...SPLIT_BB, ...SPLIT_CALI].map((o) => [o.value, o.label]));
 const ACT_LABEL: Record<string, string> = Object.fromEntries(ACTIVITY_OPTIONS.map((o) => [o.value, o.label]));
 const GENDER_LABEL: Record<string, string> = Object.fromEntries(GENDER_OPTIONS.map((o) => [o.value, o.label]));
+const BODY_TYPE_LABEL: Record<string, string> = Object.fromEntries(BODY_TYPE_OPTIONS.map((o) => [o.value, o.title]));
 const MUSCLE_LABEL: Record<string, string> = Object.fromEntries([...MUSCLE_FRONT, ...MUSCLE_BACK].map((o) => [o.value, o.label]));
 const PAIN_LABEL: Record<string, string> = Object.fromEntries(PAIN_OPTIONS.map((o) => [o.value, o.label]));
 
@@ -204,31 +233,33 @@ function validateStep(step: number, a: OnboardingAnswers): string | null {
     case 3:
       return a.gender ? null : "جنسیت را انتخاب کن.";
     case 4:
-      return a.age !== undefined ? null : "سن را وارد کن.";
+      return a.bodyType ? null : "نزدیک‌ترین تیپ بدنی را انتخاب کن.";
     case 5:
-      return a.experienceLevel ? null : "سطح تجربه را انتخاب کن.";
+      return a.age !== undefined ? null : "سن را وارد کن.";
     case 6:
-      return a.heightCm !== undefined ? null : "قد را وارد کن.";
+      return a.experienceLevel ? null : "سطح تجربه را انتخاب کن.";
     case 7:
-      return a.currentWeightKg !== undefined ? null : "وزن فعلی را وارد کن.";
+      return a.heightCm !== undefined ? null : "قد را وارد کن.";
     case 8:
-      return a.trainedBefore === undefined ? "به این سؤال پاسخ بده." : null;
+      return a.currentWeightKg !== undefined ? null : "وزن فعلی را وارد کن.";
     case 9:
-      return a.location ? null : "محل تمرینت را انتخاب کن.";
+      return a.trainedBefore === undefined ? "به این سؤال پاسخ بده." : null;
     case 10:
+      return a.location ? null : "محل تمرینت را انتخاب کن.";
+    case 11:
       if (a.sessionsPerWeek === undefined) return "تعداد جلسات در هفته را مشخص کن.";
       if (!a.trainingDays?.length) return "حداقل یک روز تمرین انتخاب کن.";
       if (a.sessionDurationMin === undefined) return "مدت هر جلسه را انتخاب کن.";
       return null;
-    case 11:
+    case 12:
       return a.splitType ? null : "ساختار برنامه را انتخاب کن.";
-    case 13:
+    case 14:
       if (a.hasInjury === undefined) return "به سؤال آسیب‌دیدگی پاسخ بده.";
       if (a.hasInjury && !a.injuries?.length) return "ناحیه آسیب را انتخاب کن.";
       return null;
-    case 15:
-      return a.activityLevel ? null : "سطح فعالیت روزانه را انتخاب کن.";
     case 16:
+      return a.activityLevel ? null : "سطح فعالیت روزانه را انتخاب کن.";
+    case 17:
       return a.programDelivery ? null : "روش دریافت برنامه را انتخاب کن.";
     default:
       return null;
@@ -389,10 +420,10 @@ export function OnboardingWizard({
       <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-40 mx-auto h-72 w-[34rem] rounded-full bg-brand/10 blur-3xl" />
 
       <header className="sticky top-0 z-30 border-b border-line/70 bg-canvas/85 backdrop-blur-lg">
-        <div className="mx-auto flex h-16 w-full max-w-xl items-center justify-between px-4">
+        <div className="mx-auto flex h-16 w-full max-w-2xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
             <BrandLogo size={36} rounded="rounded-xl" />
-            <span className="text-lg font-extrabold tracking-tight text-ink">Bylify</span>
+            <span className="text-lg font-extrabold tracking-tight text-ink">Varzam</span>
           </Link>
           <div className="flex items-center gap-2">
             <span className="rounded-full bg-surface-2 px-3 py-1 text-xs font-semibold text-muted">
@@ -406,7 +437,7 @@ export function OnboardingWizard({
         </div>
       </header>
 
-      <div className="relative mx-auto w-full max-w-xl px-4 pt-7">
+      <div className="relative mx-auto w-full max-w-2xl px-4 pt-7 sm:px-6">
         {step === 1 && (
           <StepShell eyebrow="شروع مسیر" title="می‌خوای چه نوع تمرینی انجام بدی؟" subtitle="این انتخاب تجربه‌ات را در همه‌جا شخصی‌سازی می‌کند.">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -448,12 +479,20 @@ export function OnboardingWizard({
         )}
 
         {step === 4 && (
+          <BodyTypeStep
+            gender={answers.gender === "FEMALE" ? "FEMALE" : "MALE"}
+            selected={answers.bodyType}
+            onSelect={(value) => patch({ bodyType: value })}
+          />
+        )}
+
+        {step === 5 && (
           <StepShell eyebrow="درباره تو" title="چند سالته؟" subtitle="سن برای تخمین شدت و ریکاوری استفاده می‌شود.">
             <NumberField label="سن" value={answers.age} onChange={(v) => patch({ age: v })} placeholder="۲۵" suffix="سال" min={10} max={100} />
           </StepShell>
         )}
 
-        {step === 5 && (
+        {step === 6 && (
           <StepShell eyebrow="درباره تو" title="سطح تجربه تمرینی‌ات" subtitle="صادقانه انتخاب کن تا برنامه متناسب باشد.">
             <div className="grid gap-2">
               {EXPERIENCE_OPTIONS.map((o) => (
@@ -463,13 +502,13 @@ export function OnboardingWizard({
           </StepShell>
         )}
 
-        {step === 6 && (
+        {step === 7 && (
           <StepShell eyebrow="درباره تو" title="قدت چقدره؟" subtitle="به سانتی‌متر.">
             <NumberField label="قد" value={answers.heightCm} onChange={(v) => patch({ heightCm: v })} placeholder="۱۷۵" suffix="سانتی‌متر" min={90} max={250} />
           </StepShell>
         )}
 
-        {step === 7 && (
+        {step === 8 && (
           <StepShell eyebrow="درباره تو" title="وزنت چقدره؟" subtitle="وزن فعلی و در صورت تمایل وزن هدف.">
             <div className="grid gap-3">
               <NumberField label="وزن فعلی" value={answers.currentWeightKg} onChange={(v) => patch({ currentWeightKg: v })} placeholder="۷۵" suffix="کیلوگرم" step={0.1} min={25} max={400} />
@@ -478,7 +517,7 @@ export function OnboardingWizard({
           </StepShell>
         )}
 
-        {step === 8 && (
+        {step === 9 && (
           <StepShell eyebrow="سابقه تمرین" title="وضعیت تمرینی فعلی‌ات" subtitle="تا برنامه را با شرایط واقعی تو هماهنگ کنیم.">
             <div>
               <Label>آیا قبلاً تمرین کرده‌ای؟</Label>
@@ -513,7 +552,7 @@ export function OnboardingWizard({
           </StepShell>
         )}
 
-        {step === 9 && (
+        {step === 10 && (
           <StepShell eyebrow="مکان تمرین" title="کجا تمرین می‌کنی؟" subtitle="تجهیزات موجودت را انتخاب کن تا حرکات مناسب پیشنهاد شود.">
             <div className="grid grid-cols-2 gap-2">
               {LOCATION_OPTIONS.map((o) => (
@@ -536,7 +575,7 @@ export function OnboardingWizard({
           </StepShell>
         )}
 
-        {step === 10 && (
+        {step === 11 && (
           <StepShell eyebrow="برنامه هفتگی" title="هفته‌ات را چطور می‌چینی؟" subtitle="تعداد جلسات، روزها و مدت هر جلسه.">
             <div>
               <Label>تعداد جلسات در هفته</Label>
@@ -571,8 +610,8 @@ export function OnboardingWizard({
           </StepShell>
         )}
 
-        {step === 11 && (
-          <StepShell eyebrow="ساختار برنامه" title="برنامه‌ات چطور تقسیم شود؟" subtitle="می‌توانی انتخاب را به بایلیفای بسپاری.">
+        {step === 12 && (
+          <StepShell eyebrow="ساختار برنامه" title="برنامه‌ات چطور تقسیم شود؟" subtitle="می‌توانی انتخاب را به ورزام بسپاری.">
             <div className="grid gap-2">
               {(answers.trainingType === "CALISTHENICS" ? SPLIT_CALI : SPLIT_BB).map((o) => (
                 <OptionCard key={o.value} compact icon={o.icon} title={o.label} desc={o.desc} selected={answers.splitType === o.value} onClick={() => patch({ splitType: o.value })} />
@@ -581,7 +620,7 @@ export function OnboardingWizard({
           </StepShell>
         )}
 
-        {step === 12 && (
+        {step === 13 && (
           <StepShell eyebrow="هوازی" title="وضعیت تمرین هوازی" subtitle="این بخش اختیاری است.">
             <div>
               <Label>چند روز در هفته هوازی انجام می‌دهی؟</Label>
@@ -608,7 +647,7 @@ export function OnboardingWizard({
           </StepShell>
         )}
 
-        {step === 13 && (
+        {step === 14 && (
           <StepShell eyebrow="سلامت" title="آسیب‌دیدگی و محدودیت‌ها" subtitle="برای تمرین ایمن. این اطلاعات جایگزین نظر پزشک نیست.">
             <div>
               <Label>آیا آسیب‌دیدگی یا درد فعلی داری؟</Label>
@@ -641,13 +680,13 @@ export function OnboardingWizard({
             {answers.medical?.heartCondition || answers.medical?.chestPain || answers.medical?.doctorRestriction ? (
               <div className="flex items-start gap-2 rounded-2xl border border-amber-300/60 bg-amber-50 p-3 text-xs leading-6 text-amber-800 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                <span>پیش از شروع تمرین سنگین، با یک متخصص سلامت مشورت کن. بایلیفای ابزار تشخیص پزشکی نیست.</span>
+                <span>پیش از شروع تمرین سنگین، با یک متخصص سلامت مشورت کن. ورزام ابزار تشخیص پزشکی نیست.</span>
               </div>
             ) : null}
           </StepShell>
         )}
 
-        {step === 14 && (
+        {step === 15 && (
           <MuscleStep
             gender={answers.gender === "FEMALE" ? "FEMALE" : "MALE"}
             selected={answers.muscleFocus}
@@ -655,7 +694,7 @@ export function OnboardingWizard({
           />
         )}
 
-        {step === 15 && (
+        {step === 16 && (
           <StepShell eyebrow="فعالیت روزانه" title="سطح فعالیت خارج از تمرین" subtitle="برای تخمین نیاز روزانه و شدت برنامه.">
             <div className="grid gap-2">
               {ACTIVITY_OPTIONS.map((o) => (
@@ -665,16 +704,16 @@ export function OnboardingWizard({
           </StepShell>
         )}
 
-        {step === 16 && (
+        {step === 17 && (
           <StepShell eyebrow="دریافت برنامه" title="چطور می‌خوای برنامه‌ات رو شروع کنی؟" subtitle="بعداً هم می‌توانی برنامه شخصی وارد کنی.">
             <div className="grid gap-2">
-              <OptionCard icon={Sparkles} title="ساخت برنامه اختصاصی" desc="بایلیفای براساس پاسخ‌هایت برنامه می‌سازد." selected={answers.programDelivery === "AUTO"} onClick={() => patch({ programDelivery: "AUTO" })} />
+              <OptionCard icon={Sparkles} title="ساخت برنامه اختصاصی" desc="ورزام براساس پاسخ‌هایت برنامه می‌سازد." selected={answers.programDelivery === "AUTO"} onClick={() => patch({ programDelivery: "AUTO" })} />
               <OptionCard icon={ListChecks} title="وارد کردن برنامه شخصی" desc="برنامه خودت را وارد و مدیریت کن." selected={answers.programDelivery === "MANUAL"} onClick={() => patch({ programDelivery: "MANUAL" })} />
             </div>
           </StepShell>
         )}
 
-        {step === 17 && (
+        {step === 18 && (
           <ReviewStep
             answers={answers}
             onEdit={(s) => {
@@ -685,7 +724,7 @@ export function OnboardingWizard({
           />
         )}
 
-        {step === 18 && (
+        {step === 19 && (
           <StepShell eyebrow="تکمیل حساب" title={authed ? "حساب شما تأیید شده است" : "احراز هویت با شماره موبایل"} subtitle={authed ? "برای پایان، ثبت‌نام را کامل کن." : "کد تأیید برایت پیامک می‌شود، سپس یک رمز ثابت تعیین کن."}>
             {authed ? (
               <div className="rounded-2xl border border-line bg-surface p-4">
@@ -807,7 +846,7 @@ export function OnboardingWizard({
       {generating ? <GenerationProgressOverlay /> : null}
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/90 backdrop-blur-lg">
-        <div className="pb-safe mx-auto flex w-full max-w-xl items-center justify-between gap-3 px-4 py-3">
+        <div className="pb-safe mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           {step > 1 ? (
             <button type="button" onClick={goBack} className="flex items-center gap-1.5 rounded-2xl px-4 py-3 text-sm font-semibold text-muted transition hover:bg-surface-2 hover:text-ink">
               <ArrowRight className="size-4" />
@@ -818,17 +857,17 @@ export function OnboardingWizard({
           )}
 
           {step < LAST_STEP ? (
-            <button type="button" onClick={goNext} disabled={saving} className="flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand transition hover:opacity-90 disabled:opacity-60">
+            <button type="button" onClick={goNext} disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand transition hover:opacity-90 disabled:opacity-60 sm:flex-none">
               {saving ? <Loader2 className="size-4 animate-spin" /> : <ArrowLeft className="size-4" />}
               {saving ? "در حال ذخیره…" : returnStep !== null ? "ذخیره و بازگشت به مرور" : "ادامه"}
             </button>
           ) : authed ? (
-            <button type="button" onClick={finishExisting} disabled={verifying} className="flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand transition hover:opacity-90 disabled:opacity-60">
+            <button type="button" onClick={finishExisting} disabled={verifying} className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand transition hover:opacity-90 disabled:opacity-60 sm:flex-none">
               {verifying ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
               تکمیل ثبت‌نام
             </button>
           ) : (
-            <button type="button" onClick={finishAuth} disabled={verifying || !otpVerified} className="flex items-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand transition hover:opacity-90 disabled:opacity-60">
+            <button type="button" onClick={finishAuth} disabled={verifying || !otpVerified} className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand px-6 py-3 text-sm font-bold text-on-brand transition hover:opacity-90 disabled:opacity-60 sm:flex-none">
               {verifying ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
               تأیید و تکمیل
             </button>
@@ -945,7 +984,7 @@ function Chip({
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`rounded-full border px-3.5 py-2 text-sm font-medium transition ${
+      className={`rounded-full border px-3.5 py-2.5 text-sm font-medium transition ${
         selected
           ? "border-brand bg-brand text-on-brand"
           : "border-line bg-surface text-ink hover:border-brand/40 hover:bg-surface-2"
@@ -953,6 +992,80 @@ function Chip({
     >
       {children}
     </button>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* BodyTypeStep — three image cards (Ectomorph / Mesomorph /           */
+/* Endomorph), image picked by gender, single-select only.             */
+/* ------------------------------------------------------------------ */
+function BodyTypeStep({
+  gender,
+  selected,
+  onSelect,
+}: {
+  gender: Gender;
+  selected: BodyType | undefined;
+  onSelect: (value: BodyType) => void;
+}) {
+  const prefix = gender === "FEMALE" ? "female" : "male";
+  return (
+    <StepShell
+      eyebrow="درباره تو"
+      title="تیپ بدنی تو به کدوم نزدیک‌تره؟"
+      subtitle="با توجه به فرم کلی بدن و تجربه‌ای که از تغییر وزن خودت داری، نزدیک‌ترین گزینه رو انتخاب کن. لازم نیست کاملاً مشابه باشی."
+    >
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {BODY_TYPE_OPTIONS.map((o, index) => {
+          const active = selected === o.value;
+          const wide = index === 2;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              onClick={() => onSelect(o.value)}
+              aria-pressed={active}
+              className={`group flex w-full overflow-hidden rounded-2xl border text-right transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60 ${
+                wide ? "col-span-2 flex-row sm:col-span-1 sm:flex-col" : "flex-col"
+              } ${
+                active
+                  ? "border-brand bg-brand-soft"
+                  : "border-line bg-surface hover:border-brand/40 hover:bg-surface-2"
+              }`}
+            >
+              <span
+                className={`relative block h-28 shrink-0 overflow-hidden bg-surface-2 sm:h-auto sm:aspect-3/4 ${
+                  wide ? "w-2/5 sm:w-full" : "w-full"
+                }`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={`/${prefix}${o.image}.png`}
+                  alt={o.title}
+                  loading="lazy"
+                  className="size-full object-contain transition duration-300 sm:object-cover sm:group-hover:scale-[1.03]"
+                />
+                <span
+                  className={`absolute inset-e-2.5 top-2.5 grid size-6 place-items-center rounded-full border transition ${
+                    active ? "border-brand bg-brand text-on-brand" : "border-line bg-surface text-transparent"
+                  }`}
+                >
+                  <Check className="size-4" strokeWidth={3} />
+                </span>
+              </span>
+              <span className="flex-1 space-y-1 p-3">
+                <span className="block text-sm font-bold leading-6 text-ink">{o.title}</span>
+                <span className="block text-[11px] leading-5 text-muted">{o.desc}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="flex items-start gap-1.5 rounded-xl bg-surface-2 px-3 py-2.5 text-[11px] leading-5 text-muted">
+        <Info className="mt-0.5 size-3.5 shrink-0" />
+        دسته‌بندی‌های تیپ بدنی تقریبی و سنتی‌ان و هر فرد ترکیبی از این ویژگی‌هاست. بیشتر افراد ترکیبی از این ویژگی‌ها رو دارن؛ گزینه‌ای رو انتخاب کن که بیشتر به وضعیت فعلیت شباهت داره.
+      </p>
+    </StepShell>
   );
 }
 
@@ -1359,17 +1472,18 @@ function ReviewStep({
     { step: 1, label: "نوع تمرین", value: answers.trainingType ? TYPE_LABEL[answers.trainingType] : "—" },
     { step: 2, label: "هدف", value: answers.goal ? GOAL_LABEL[answers.goal] : "—" },
     { step: 3, label: "جنسیت", value: answers.gender ? GENDER_LABEL[answers.gender] : "—" },
-    { step: 4, label: "سن", value: answers.age ? `${faNum(answers.age)} سال` : "—" },
-    { step: 5, label: "سطح تجربه", value: answers.experienceLevel ? LEVEL_LABEL[answers.experienceLevel] : "—" },
-    { step: 6, label: "قد", value: answers.heightCm ? `${faNum(answers.heightCm)} سانتی‌متر` : "—" },
-    { step: 7, label: "وزن", value: [answers.currentWeightKg ? `${faNum(answers.currentWeightKg)} kg` : null, answers.targetWeightKg ? `هدف: ${faNum(answers.targetWeightKg)} kg` : null].filter(Boolean).join(" · ") || "—" },
-    { step: 9, label: "محل و تجهیزات", value: [answers.location ? LOC_LABEL[answers.location] : null, answers.equipment?.length ? `${faNum(answers.equipment.length)} تجهیز` : null].filter(Boolean).join(" · ") || "—" },
-    { step: 10, label: "برنامه هفتگی", value: [answers.sessionsPerWeek ? `${faNum(answers.sessionsPerWeek)} جلسه` : null, answers.sessionDurationMin ? `${faNum(answers.sessionDurationMin)} دقیقه` : null, answers.trainingDays?.length ? answers.trainingDays.map((d) => DAY_LABELS[d]).join("، ") : null].filter(Boolean).join(" · ") || "—" },
-    { step: 11, label: "ساختار", value: answers.splitType ? SPLIT_LABEL[answers.splitType] : "—" },
-    { step: 14, label: "عضلات هدف", value: answers.muscleFocus?.length ? answers.muscleFocus.map((m) => MUSCLE_LABEL[m] ?? m).join("، ") : "—" },
-    { step: 15, label: "فعالیت روزانه", value: answers.activityLevel ? ACT_LABEL[answers.activityLevel] : "—" },
-    { step: 13, label: "آسیب‌دیدگی", value: answers.hasInjury ? (answers.injuries?.map((i) => PAIN_LABEL[i.area] ?? i.area).join("، ") || "دارد") : "ندارد" },
-    { step: 16, label: "روش برنامه", value: answers.programDelivery === "MANUAL" ? "وارد کردن برنامه شخصی" : "ساخت برنامه اختصاصی" },
+    { step: 4, label: "تیپ بدنی", value: answers.bodyType ? BODY_TYPE_LABEL[answers.bodyType] : "—" },
+    { step: 5, label: "سن", value: answers.age ? `${faNum(answers.age)} سال` : "—" },
+    { step: 6, label: "سطح تجربه", value: answers.experienceLevel ? LEVEL_LABEL[answers.experienceLevel] : "—" },
+    { step: 7, label: "قد", value: answers.heightCm ? `${faNum(answers.heightCm)} سانتی‌متر` : "—" },
+    { step: 8, label: "وزن", value: [answers.currentWeightKg ? `${faNum(answers.currentWeightKg)} kg` : null, answers.targetWeightKg ? `هدف: ${faNum(answers.targetWeightKg)} kg` : null].filter(Boolean).join(" · ") || "—" },
+    { step: 10, label: "محل و تجهیزات", value: [answers.location ? LOC_LABEL[answers.location] : null, answers.equipment?.length ? `${faNum(answers.equipment.length)} تجهیز` : null].filter(Boolean).join(" · ") || "—" },
+    { step: 11, label: "برنامه هفتگی", value: [answers.sessionsPerWeek ? `${faNum(answers.sessionsPerWeek)} جلسه` : null, answers.sessionDurationMin ? `${faNum(answers.sessionDurationMin)} دقیقه` : null, answers.trainingDays?.length ? answers.trainingDays.map((d) => DAY_LABELS[d]).join("، ") : null].filter(Boolean).join(" · ") || "—" },
+    { step: 12, label: "ساختار", value: answers.splitType ? SPLIT_LABEL[answers.splitType] : "—" },
+    { step: 15, label: "عضلات هدف", value: answers.muscleFocus?.length ? answers.muscleFocus.map((m) => MUSCLE_LABEL[m] ?? m).join("، ") : "—" },
+    { step: 16, label: "فعالیت روزانه", value: answers.activityLevel ? ACT_LABEL[answers.activityLevel] : "—" },
+    { step: 14, label: "آسیب‌دیدگی", value: answers.hasInjury ? (answers.injuries?.map((i) => PAIN_LABEL[i.area] ?? i.area).join("، ") || "دارد") : "ندارد" },
+    { step: 17, label: "روش برنامه", value: answers.programDelivery === "MANUAL" ? "وارد کردن برنامه شخصی" : "ساخت برنامه اختصاصی" },
   ];
 
   return (

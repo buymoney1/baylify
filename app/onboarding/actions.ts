@@ -7,6 +7,7 @@ import { normalizePhone } from "@/lib/format";
 import { validatePassword, hashPassword } from "@/lib/security";
 import { requestOtp, verifyOtp, peekOtp, otpDevBypass } from "@/lib/otp";
 import { sendOtpSms } from "@/lib/sms";
+import { sendEventSms } from "@/lib/sms-events";
 import {
   sanitizeAnswers,
   persistAnswers,
@@ -29,7 +30,7 @@ async function ensureUser(): Promise<string> {
     if (existing) return existing.id;
   }
   const created = await prisma.user.create({
-    data: { name: "ورزشکار بایلیفای", onboardingStep: "1" },
+    data: { name: "ورزشکار ورزام", onboardingStep: "1" },
     select: { id: true },
   });
   await createSession(created.id);
@@ -46,7 +47,7 @@ export async function saveOnboardingStep(
   try {
     const userId = await ensureUser();
     const answers = sanitizeAnswers(rawAnswers);
-    const safeStep = Math.min(18, Math.max(1, Math.round(Number(step) || 1)));
+    const safeStep = Math.min(19, Math.max(1, Math.round(Number(step) || 1)));
     await persistAnswers(userId, answers, safeStep);
     revalidatePath("/onboarding");
     return { ok: true, savedAt: new Date().toISOString() };
@@ -157,6 +158,12 @@ export async function verifyOnboardingOtpAndSetPassword(input: {
       // Phone already belongs to another account → merge provisional into it.
       await mergeProvisionalInto(userId, holder.id);
       await createSession(holder.id);
+      await sendEventSms({
+        eventKey: "auth.phone_verified",
+        phone,
+        userId: holder.id,
+        dedupeKey: `auth.phone_verified:${holder.id}`,
+      }).catch(() => undefined);
       if (!holder.isOnboarded) revalidatePath("/onboarding");
       return { ok: true, alreadyOnboarded: holder.isOnboarded };
     }
@@ -169,6 +176,12 @@ export async function verifyOnboardingOtpAndSetPassword(input: {
         passwordHash: await hashPassword(password),
       },
     });
+    await sendEventSms({
+      eventKey: "auth.phone_verified",
+      phone,
+      userId,
+      dedupeKey: `auth.phone_verified:${userId}`,
+    }).catch(() => undefined);
     revalidatePath("/onboarding");
     return { ok: true, alreadyOnboarded: false };
   } catch (error) {
@@ -197,7 +210,7 @@ export async function completeOnboarding(): Promise<CompleteResult> {
 
     await prisma.user.update({
       where: { id: userId },
-      data: { isOnboarded: true, onboardingStep: "18" },
+      data: { isOnboarded: true, onboardingStep: "19" },
     });
 
     const response = await prisma.onboardingResponse.findFirst({
@@ -208,7 +221,7 @@ export async function completeOnboarding(): Promise<CompleteResult> {
     if (response) {
       await prisma.onboardingResponse.update({
         where: { id: response.id },
-        data: { status: "COMPLETED", completedAt: new Date(), lastStep: 18 },
+        data: { status: "COMPLETED", completedAt: new Date(), lastStep: 19 },
       });
     }
 

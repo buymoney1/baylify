@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   CalendarHeart,
   CreditCard,
+  LifeBuoy,
   LogOut,
   Ruler,
   Settings2,
@@ -131,7 +132,7 @@ async function ProfileContent() {
             </span>
           )}
           <div className="min-w-0">
-            <h2 className="truncate text-xl font-extrabold">{user.name ?? "کاربر بایلیفای"}</h2>
+            <h2 className="truncate text-xl font-extrabold">{user.name ?? "کاربر ورزام"}</h2>
             <p className="mt-0.5 text-sm text-white/80">
               {[TYPE_LABEL[profile?.trainingType ?? "BODYBUILDING"], GOAL_LABEL[profile?.goal ?? "GENERAL_FITNESS"], LEVEL_LABEL[profile?.experienceLevel ?? "BEGINNER"]]
                 .filter(Boolean)
@@ -262,7 +263,7 @@ async function ProfileContent() {
           <ShieldCheck className="size-5 text-brand" /> همکاری در فروش
         </h2>
         <p className="mt-2 text-xs text-muted">
-          با معرفی Bylify به دیگران، از فروش اشتراک تا ۷۰٪ سهم درآمد کسب کن.
+          با معرفی Varzam به دیگران، از فروش اشتراک تا ۷۰٪ سهم درآمد کسب کن.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <PartnerRequestWizard />
@@ -273,6 +274,22 @@ async function ProfileContent() {
             اطلاعات همکاری
           </Link>
         </div>
+      </section>
+
+      {/* Support tickets */}
+      <section className="card mt-5 p-5">
+        <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink">
+          <LifeBuoy className="size-5 text-brand" /> پشتیبانی
+        </h2>
+        <p className="mt-2 text-xs text-muted">
+          سوال یا مشکلی داری؟ تیکت بزن تا تیم پشتیبانی ورزام کمکت کنه.
+        </p>
+        <Link
+          href="/support"
+          className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-xs font-bold text-on-brand transition-opacity hover:opacity-90"
+        >
+          <LifeBuoy className="size-3.5" /> تیکت‌های پشتیبانی
+        </Link>
       </section>
 
       {/* Help & tour replay */}

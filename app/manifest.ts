@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Bylify — تمرین، پیشرفت، قدرت",
-    short_name: "Bylify",
+    name: "Varzam — تمرین، پیشرفت، قدرت",
+    short_name: "Varzam",
     description:
       "اپلیکیشن حرفه‌ای مدیریت تمرین و پیشرفت ورزشی؛ بدنسازی و کلستنیکس در یک مسیر روشن.",
     start_url: "/",

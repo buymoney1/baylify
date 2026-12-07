@@ -1,4 +1,4 @@
-/* Bylify minimal service worker — enables installability + basic offline shell.
+/* Varzam minimal service worker — enables installability + basic offline shell.
    Strategy: network-first for navigations with an offline fallback, and
    pass-through for everything else. Kept intentionally simple to avoid stale
    caches of dynamic, per-user data. */

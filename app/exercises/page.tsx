@@ -50,7 +50,7 @@ async function ExercisesContent({
           <Link href="/" className="flex items-center gap-2.5">
             <BrandLogo />
             <span className="hidden text-xl font-extrabold tracking-tight text-ink sm:block">
-              Bylify
+              Varzam
             </span>
           </Link>
           <ThemeToggle />

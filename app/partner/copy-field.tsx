@@ -21,7 +21,7 @@ export function CopyField({ value, label }: { value: string; label?: string }) {
   async function share() {
     try {
       if (typeof navigator !== "undefined" && "share" in navigator) {
-        await navigator.share({ title: label ?? "بایلیفای", text: "با لینک من بایلیفای را امتحان کن", url: value });
+        await navigator.share({ title: label ?? "ورزام", text: "با لینک من ورزام را امتحان کن", url: value });
       } else {
         await copy();
       }

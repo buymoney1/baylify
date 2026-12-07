@@ -4,10 +4,10 @@ import { PwaRegister, InstallPrompt } from "@/components/pwa";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Bylify — تمرین، پیشرفت، قدرت",
+  title: "Varzam — تمرین، پیشرفت، قدرت",
   description:
-    "Bylify اپلیکیشن حرفه‌ای مدیریت تمرین و پیشرفت ورزشی؛ بدنسازی و کلستنیکس در یک مسیر روشن.",
-  applicationName: "Bylify",
+    "Varzam اپلیکیشن حرفه‌ای مدیریت تمرین و پیشرفت ورزشی؛ بدنسازی و کلستنیکس در یک مسیر روشن.",
+  applicationName: "Varzam",
   icons: {
     icon: [{ url: "/logo.png", type: "image/png" }],
     apple: [{ url: "/logo.png" }],

@@ -21,6 +21,7 @@ export type OnboardingStepKey =
   | "trainingType"
   | "goal"
   | "gender"
+  | "bodyType"
   | "age"
   | "experience"
   | "height"
@@ -42,6 +43,7 @@ export const ONBOARDING_STEPS: { key: OnboardingStepKey; title: string }[] = [
   { key: "trainingType", title: "نوع تمرین" },
   { key: "goal", title: "هدف تمرینی" },
   { key: "gender", title: "جنسیت" },
+  { key: "bodyType", title: "تیپ بدنی" },
   { key: "age", title: "سن" },
   { key: "experience", title: "سطح تجربه" },
   { key: "height", title: "قد" },
@@ -60,7 +62,7 @@ export const ONBOARDING_STEPS: { key: OnboardingStepKey; title: string }[] = [
   { key: "done", title: "پایان" },
 ];
 
-export const TOTAL_DATA_STEPS = 18; // steps 1..18 hold data/auth
+export const TOTAL_DATA_STEPS = 19; // steps 1..19 hold data/auth
 
 /* ------------------------------------------------------------------ */
 /* Answers shape                                                       */
@@ -68,11 +70,14 @@ export const TOTAL_DATA_STEPS = 18; // steps 1..18 hold data/auth
 
 export type InjuryAnswer = { area: PainArea; description?: string };
 
+export type BodyType = "ECTOMORPH" | "MESOMORPH" | "ENDOMORPH";
+
 export type OnboardingAnswers = {
   trainingType?: TrainingType;
   goal?: FitnessGoal;
   secondaryGoals?: FitnessGoal[];
   gender?: Gender;
+  bodyType?: BodyType;
   age?: number;
   heightCm?: number;
   currentWeightKg?: number;
@@ -119,6 +124,7 @@ const GOALS: FitnessGoal[] = [
   "PERFORMANCE",
 ];
 const GENDERS: Gender[] = ["MALE", "FEMALE", "OTHER", "PREFER_NOT_TO_SAY"];
+const BODY_TYPES: BodyType[] = ["ECTOMORPH", "MESOMORPH", "ENDOMORPH"];
 const EXPERIENCE: ExperienceLevel[] = ["BEGINNER", "INTERMEDIATE", "ADVANCED"];
 const LOCATIONS: TrainingLocation[] = ["GYM", "HOME", "OUTDOOR", "MIXED"];
 const SPLITS: SplitType[] = [
@@ -255,6 +261,9 @@ export function sanitizeAnswers(input: unknown): OnboardingAnswers {
 
   const gender = asEnum(src.gender, GENDERS);
   if (gender) out.gender = gender;
+
+  const bodyType = asEnum(src.bodyType, BODY_TYPES);
+  if (bodyType) out.bodyType = bodyType;
 
   const age = asInt(src.age, 10, 100);
   if (age !== undefined) out.age = age;

@@ -11,6 +11,9 @@ import {
   ClipboardList,
   BarChart3,
   Sparkles,
+  CreditCard,
+  MessageSquareText,
+  LifeBuoy,
   type LucideIcon,
 } from "lucide-react";
 
@@ -26,6 +29,9 @@ const TABS: AdminTab[] = [
   { href: "/admin/partners/payouts", label: "تسویه‌ها", icon: Wallet },
   { href: "/admin/partners/reports", label: "گزارش‌ها", icon: BarChart3 },
   { href: "/admin/partners/settings", label: "تنظیمات", icon: Settings },
+  { href: "/admin/payments", label: "پرداخت", icon: CreditCard },
+  { href: "/admin/sms", label: "پیامک", icon: MessageSquareText },
+  { href: "/admin/tickets", label: "تیکت‌ها", icon: LifeBuoy },
   { href: "/admin/ai-settings", label: "هوش مصنوعی", icon: Sparkles },
 ];
 

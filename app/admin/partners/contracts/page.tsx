@@ -50,7 +50,7 @@ export default async function AdminContractsPage() {
                 name="body"
                 rows={10}
                 required
-                defaultValue={"قرارداد همکاری در فروش بایلیفای\n\nهمکار: {{partnerName}} با شماره {{phone}}\nکد معرف: {{partnerCode}}\nدرصد کمیسیون: {{commissionPercent}}\nحداقل تسویه: {{minPayoutToman}} تومان به شبا {{iban}}\nتاریخ امضا: {{signDate}}"}
+                defaultValue={"قرارداد همکاری در فروش ورزام\n\nهمکار: {{partnerName}} با شماره {{phone}}\nکد معرف: {{partnerCode}}\nدرصد کمیسیون: {{commissionPercent}}\nحداقل تسویه: {{minPayoutToman}} تومان به شبا {{iban}}\nتاریخ امضا: {{signDate}}"}
                 className="w-full rounded-xl border border-line bg-surface-2 px-3 py-2 font-mono text-xs leading-6 text-ink"
               />
             </div>

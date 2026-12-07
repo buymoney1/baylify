@@ -135,7 +135,7 @@ function EmptyProgram() {
       </span>
       <h2 className="mt-4 text-xl font-extrabold text-ink">هنوز برنامه‌ای نساخته‌ای</h2>
       <p className="mt-2 max-w-sm text-sm leading-6 text-muted">
-        با یک کلیک، بایلیفای بر اساس پاسخ‌های آنبوردینگ تو یک برنامه تمرینی پایه و واقعی از بانک حرکات می‌سازد.
+        با یک کلیک، ورزام بر اساس پاسخ‌های آنبوردینگ تو یک برنامه تمرینی پایه و واقعی از بانک حرکات می‌سازد.
       </p>
       <form action={generateProgramAction} className="mt-5">
         <SubmitButton

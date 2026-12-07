@@ -8,7 +8,7 @@ import { getSessionUserId } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = {
-  title: "ثبت‌نام تکمیل شد | Bylify",
+  title: "ثبت‌نام تکمیل شد | Varzam",
 };
 
 export default function OnboardingResultPage() {

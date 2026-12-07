@@ -26,7 +26,7 @@ const LOCAL_PATH = path.join(
   "exercises.json",
 );
 const MEDIA_LICENSE_NOTE =
-  "Media © Gym visual. Commercial reuse requires a separate Gym visual license; files are not hosted by Bylify.";
+  "Media © Gym visual. Commercial reuse requires a separate Gym visual license; files are not hosted by Varzam.";
 
 /** Map a dataset media path (e.g. "images/0001-x.jpg") to the app media route. */
 function mediaUrl(rawPath: string | null | undefined): string | null {

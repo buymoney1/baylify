@@ -18,6 +18,7 @@ import {
   notifyAdmins,
   audit,
 } from "@/lib/affiliate";
+import { sendEventSms } from "@/lib/sms-events";
 
 export type ActionState = { ok: boolean; error?: string } | null;
 
@@ -130,6 +131,16 @@ export async function signContract(
         userAgent: meta.ua,
       }),
     ]);
+
+    if (partner.phone) {
+      await sendEventSms({
+        eventKey: "partner.contract_signed",
+        phone: partner.phone,
+        userId,
+        variables: { name: vars.partnerName },
+        dedupeKey: `partner.contract_signed:${partner.id}:${contract.id}`,
+      }).catch(() => undefined);
+    }
 
     revalidatePath("/partner");
     revalidatePath("/partner/contracts");

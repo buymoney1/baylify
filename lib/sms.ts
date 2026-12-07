@@ -1,49 +1,35 @@
+import { getSmsConfig, smsIsUsable } from "@/lib/sms-config";
+import { sendEventSms } from "@/lib/sms-events";
+
 /**
- * SMS delivery adapter.
+ * SMS delivery entry point for the OTP flow.
  *
- * There is no SMS provider configured in this project yet. This module keeps a
- * single, swappable entry point:
- *   - `kavenegar`  → real delivery via the Kavenegar verify/lookup API
- *   - (none) + non-production → logs the code to the server console and returns
- *     it to the caller so the onboarding OTP flow can be exercised locally.
- *   - (none) + production → fails loudly, because we must never silently drop OTPs.
- *
- * Configure with:
- *   SMS_PROVIDER=kavenegar
- *   KAVENEGAR_API_KEY=...
- *   KAVENEGAR_OTP_TEMPLATE=...
+ * OTPs route through the unified SMS engine using the `auth.otp` event template
+ * (editable + toggleable from the admin panel). Behaviour:
+ *   • SMS.ir configured + enabled → real delivery.
+ *   • Not configured + non-production → log the code server-side and return it
+ *     to the caller so local testing works without a provider.
+ *   • Not configured + production → fail loudly (never silently drop OTPs).
  */
 
 export type SmsResult = { ok: true; devCode?: string } | { ok: false; error: string };
 
 export async function sendOtpSms(phone: string, code: string): Promise<SmsResult> {
-  const provider = (process.env.SMS_PROVIDER ?? "").toLowerCase();
+  const cfg = await getSmsConfig();
 
-  if (provider === "kavenegar") {
-    const apiKey = process.env.KAVENEGAR_API_KEY;
-    const template = process.env.KAVENEGAR_OTP_TEMPLATE;
-    if (!apiKey || !template) {
-      return { ok: false, error: "سرویس پیامک به‌درستی پیکربندی نشده است." };
-    }
-    try {
-      const url =
-        `https://api.kavenegar.com/v1/${encodeURIComponent(apiKey)}/verify/lookup.json` +
-        `?receptor=${encodeURIComponent(phone)}` +
-        `&token=${encodeURIComponent(code)}` +
-        `&template=${encodeURIComponent(template)}`;
-      const response = await fetch(url, { method: "GET" });
-      if (!response.ok) {
-        return { ok: false, error: "ارسال پیامک ناموفق بود. دوباره تلاش کنید." };
-      }
-      return { ok: true };
-    } catch {
-      return { ok: false, error: "ارتباط با سرویس پیامک برقرار نشد." };
-    }
+  if (smsIsUsable(cfg)) {
+    const res = await sendEventSms({
+      eventKey: "auth.otp",
+      phone,
+      variables: { code },
+      dedupe: false, // every OTP must actually be delivered
+    });
+    if (res.ok) return { ok: true };
+    return { ok: false, error: res.error };
   }
 
-  // Development console driver.
   if (process.env.NODE_ENV !== "production") {
-    console.log(`\n[Bylify][DEV OTP] ${phone} → ${code}\n`);
+    console.log(`\n[Varzam][DEV OTP] ${phone} → ${code}\n`);
     return { ok: true, devCode: code };
   }
 

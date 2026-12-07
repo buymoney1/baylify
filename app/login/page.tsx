@@ -5,8 +5,8 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = {
-  title: "ورود | Bylify",
-  description: "ورود به حساب بایلیفای برای دیدن برنامه تمرینی امروز.",
+  title: "ورود | Varzam",
+  description: "ورود به حساب ورزام برای دیدن برنامه تمرینی امروز.",
 };
 
 export default function LoginPage() {
@@ -22,14 +22,14 @@ export default function LoginPage() {
           <Link href="/" className="flex items-center gap-2.5">
             <BrandLogo />
             <span className="text-xl font-extrabold tracking-tight text-ink">
-              Bylify
+              Varzam
             </span>
           </Link>
           <ThemeToggle />
         </header>
 
         <div className="mt-12">
-          <p className="text-sm font-semibold text-brand">Bylify</p>
+          <p className="text-sm font-semibold text-brand">Varzam</p>
           <h1 className="mt-2 text-3xl font-extrabold leading-tight text-ink">
             خوش برگشتی
           </h1>
@@ -43,7 +43,7 @@ export default function LoginPage() {
         </div>
 
         <p className="mt-auto pt-8 text-center text-xs leading-6 text-muted">
-          با ورود به Bylify، قوانین استفاده و حریم خصوصی را می‌پذیری.
+          با ورود به Varzam، قوانین استفاده و حریم خصوصی را می‌پذیری.
         </p>
       </div>
     </main>

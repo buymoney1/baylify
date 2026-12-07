@@ -23,8 +23,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     { href: "/admin/partners/settings", perm: PERMISSIONS.partnersSettings },
   ];
   const allowed = nav.filter((entry) => can(ctx, entry.perm)).map((entry) => entry.href);
-  // AI planner settings are available to any admin (no dedicated permission code).
-  allowed.push("/admin/ai-settings");
+  // AI planner settings + billing surfaces are available to any admin.
+  allowed.push("/admin/ai-settings", "/admin/payments", "/admin/sms", "/admin/tickets");
 
   return (
     <div className="min-h-dvh bg-canvas pb-16">
@@ -35,8 +35,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               <ShieldCheck className="size-4" />
             </Link>
             <div className="leading-tight">
-              <p className="text-[11px] text-muted">پنل مدیریت Bylify</p>
-              <h1 className="text-sm font-extrabold text-ink">همکاری در فروش</h1>
+              <p className="text-[11px] text-muted">پنل مدیریت ورزام</p>
+              <h1 className="text-sm font-extrabold text-ink">مدیریت</h1>
             </div>
           </div>
           <div className="flex items-center gap-2">

@@ -5,6 +5,7 @@ import { createSession, hashPassword, verifyPassword } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { normalizePhone } from "@/lib/format";
 import { attachReferralOnSignup } from "@/lib/affiliate";
+import { sendEventSms } from "@/lib/sms-events";
 
 export type AuthState = { error?: string } | null;
 
@@ -45,12 +46,21 @@ export async function authenticate(
         data: {
           phone,
           passwordHash: await hashPassword(password),
-          name: "ورزشکار بایلی‌فای",
+          name: "ورزشکار ورزام",
         },
       });
       await attachReferralOnSignup(created.id);
       await createSession(created.id);
       target = "/onboarding";
+
+      // Welcome SMS for brand-new accounts (deduped per user; safe to fail).
+      await sendEventSms({
+        eventKey: "auth.welcome",
+        phone,
+        userId: created.id,
+        variables: { name: created.name?.trim() || "دوست عزیز" },
+        dedupeKey: `auth.welcome:${created.id}`,
+      }).catch(() => undefined);
     }
   } catch (error) {
     console.error("authenticate failed", error);

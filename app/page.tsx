@@ -33,6 +33,7 @@ import { faDate, faDay, faDecimal, faNum, faRelativeDate, faWeekday } from "@/li
 import { BottomNav, DesktopNav } from "@/components/bottom-nav";
 import { BrandLogo } from "@/components/brand-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { SiteFooter } from "@/components/site-footer";
 import { BodyMetricDialog } from "@/components/body-metric-dialog";
 import { HomeTour } from "@/components/app-tours";
 
@@ -145,6 +146,9 @@ function AuthedLayout({
       <main className="mx-auto w-full max-w-6xl min-w-0 px-4 pt-5 sm:px-6 lg:px-8 lg:pt-8">
         {children}
       </main>
+      <div className="mt-12">
+        <SiteFooter />
+      </div>
       <BottomNav />
     </div>
   );
@@ -155,7 +159,7 @@ function Logo() {
     <Link href="/" className="flex shrink-0 items-center gap-2.5">
       <BrandLogo />
       <span className="hidden text-xl font-extrabold tracking-tight text-ink sm:block">
-        Bylify
+        Varzam
       </span>
     </Link>
   );
@@ -480,7 +484,7 @@ function StartHero() {
         </h1>
         <p className="mt-3 max-w-md text-sm leading-6 text-white/75">
           اولین برنامهٔ تمرینی شخصی‌سازی‌شده‌ات را بساز. هدف، سطح و تجهیزاتت را
-          مشخص کن تا Bylify مسیر تمرین را برایت طراحی کند.
+          مشخص کن تا Varzam مسیر تمرین را برایت طراحی کند.
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <Link
@@ -1007,7 +1011,7 @@ function GuestHome() {
               با یک مسیر روشن
             </h1>
             <p className="mt-4 max-w-lg text-sm leading-7 text-white/80 sm:text-base">
-              Bylify برنامهٔ تمرینی، ثبت جلسات، رکوردها و پیشرفت تو را در یک
+              Varzam برنامهٔ تمرینی، ثبت جلسات، رکوردها و پیشرفت تو را در یک
               تجربهٔ مینیمال و حرفه‌ای کنار هم می‌آورد؛ چه در باشگاه، چه با وزن بدن.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -1022,7 +1026,7 @@ function GuestHome() {
                 href="#features"
                 className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-5 py-3.5 text-sm font-semibold text-white/90 transition hover:bg-white/10"
               >
-                امکانات Bylify
+                امکانات Varzam
               </Link>
             </div>
           </div>
@@ -1116,6 +1120,10 @@ function GuestHome() {
           </div>
         </section>
       </main>
+
+      <div className="mt-12">
+        <SiteFooter />
+      </div>
     </div>
   );
 }

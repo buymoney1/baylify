@@ -7,8 +7,8 @@ import { getOnboardingState } from "@/lib/onboarding";
 import { OnboardingWizard } from "./wizard";
 
 export const metadata: Metadata = {
-  title: "ساخت پروفایل | Bylify",
-  description: "چند قدم کوتاه تا ساخت برنامه تمرینی اختصاصی بایلیفای.",
+  title: "ساخت پروفایل | Varzam",
+  description: "چند قدم کوتاه تا ساخت برنامه تمرینی اختصاصی ورزام.",
 };
 
 export default function OnboardingPage() {

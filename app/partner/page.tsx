@@ -59,7 +59,7 @@ export default async function PartnerDashboardPage() {
       </div>
 
       <SectionCard title="لینک معرفی شما" description={`کد معرف: ${code} • نرخ تبدیل ${stats.conversionRate}٪`}>
-        <CopyField value={referralUrl} label="لینک معرفی بایلیفای" />
+        <CopyField value={referralUrl} label="لینک معرفی ورزام" />
         <div className="mt-3 flex flex-wrap gap-4 text-xs text-muted">
           <span>کمیسیون فعلی: <b className="text-brand">{stats.commissionPercent}٪</b></span>
           <span>حداقل تسویه: <b className="text-ink">{toman(settings.minPayoutToman)} تومان</b></span>
