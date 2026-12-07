@@ -2,13 +2,10 @@
   "name": "bodybuilding",
   "version": "0.1.0",
   "private": true,
-  "prisma": {
-    "schema": "./prisma/schema.prisma"
-  },
   "scripts": {
-    "postinstall": "prisma generate --schema=./prisma/schema.prisma",
+    "postinstall": "node scripts/postinstall.mjs",
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "node --import tsx --test tests/unit/training-days.test.ts tests/unit/timezone.test.ts tests/unit/exercise-taxonomy.test.ts tests/unit/progression.test.ts tests/unit/training-volume.test.ts tests/unit/program-planner.test.ts tests/unit/ai-pack.test.ts",
@@ -33,6 +30,7 @@
     "@types/node": "^20.19.43",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "dotenv": "^16.6.1",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.6",
     "prisma": "^6.19.3",

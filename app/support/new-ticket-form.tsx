@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { LifeBuoy, Loader2, Send } from "lucide-react";
 import { createTicket, type TicketFormState } from "./actions";
-import { TICKET_CATEGORIES } from "@/lib/support";
+import { TICKET_CATEGORIES } from "@/lib/support-labels";
 
 const inputCls =
   "w-full rounded-xl border border-line bg-surface-2 px-3.5 py-2.5 text-sm text-ink outline-none transition-colors focus:border-brand focus:bg-surface";

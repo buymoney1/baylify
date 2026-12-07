@@ -11,7 +11,7 @@ import {
 import {
   TICKET_PRIORITY_LABELS,
   TICKET_STATUS_LABELS,
-} from "@/lib/support";
+} from "@/lib/support-labels";
 import type { TicketPriority, TicketStatus } from "@prisma/client";
 
 const textareaCls =
