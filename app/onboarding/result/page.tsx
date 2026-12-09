@@ -36,13 +36,23 @@ async function ResultContent() {
   if (!userId) redirect("/login");
 
   let name: string | null = null;
+  let manual = false;
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { name: true, isOnboarded: true },
-    });
+    const [user, onboarding] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { name: true, isOnboarded: true },
+      }),
+      prisma.onboardingResponse.findFirst({
+        where: { userId },
+        orderBy: { createdAt: "desc" },
+        select: { answers: true },
+      }),
+    ]);
     if (!user?.isOnboarded) redirect("/onboarding");
     name = user.name;
+    const answers = (onboarding?.answers ?? {}) as { programDelivery?: unknown };
+    manual = answers.programDelivery === "MANUAL";
   } catch (error) {
     console.error("onboarding result lookup failed", error);
   }
@@ -65,8 +75,9 @@ async function ResultContent() {
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted">
           {name ? `${name} عزیز، ` : ""}
-          پروفایل و برنامه تمرینی اختصاصی‌ات ساخته شد. حالا می‌توانی تمرین را شروع کنی و
-          پیشرفتت را قدم‌به‌قدم ببینی.
+          {manual
+            ? "پروفایلت ساخته شد و برنامهٔ شخصی‌ات آمادهٔ چیدن است. حالا حرکات خودت را یکی‌یکی وارد کن."
+            : "پروفایل و برنامه تمرینی اختصاصی‌ات ساخته شد. حالا می‌توانی تمرین را شروع کنی و پیشرفتت را قدم‌به‌قدم ببینی."}
         </p>
 
         <div className="mt-8 w-full space-y-3">
@@ -75,7 +86,7 @@ async function ResultContent() {
             className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand px-4 py-3.5 text-base font-bold text-on-brand transition-opacity hover:opacity-90"
           >
             <Dumbbell className="size-5" />
-            مشاهده برنامه تمرینی
+            {manual ? "ورود به برنامهٔ شخصی و افزودن حرکات" : "مشاهده برنامه تمرینی"}
           </Link>
           <Link
             href="/"
@@ -87,7 +98,9 @@ async function ResultContent() {
         </div>
 
         <p className="mt-8 text-center text-xs leading-6 text-muted">
-          برنامه اختصاصی براساس پاسخ‌های تو آماده شده است.
+          {manual
+            ? "هر زمان بخواهی می‌توانی از صفحهٔ برنامه، حرکت جدید اضافه کنی یا ست و تکرارها را تغییر دهی."
+            : "برنامه اختصاصی براساس پاسخ‌های تو آماده شده است."}
         </p>
       </div>
     </main>

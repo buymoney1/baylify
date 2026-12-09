@@ -16,6 +16,7 @@ import {
 } from "@/lib/onboarding";
 import { generateProgram } from "@/lib/program-generator";
 import { generateProgramWithAi, AiQuotaError } from "@/lib/ai-program";
+import { ensureManualProgram } from "@/lib/manual-program";
 
 const OTP_PURPOSE = "onboarding";
 
@@ -239,10 +240,17 @@ export async function completeOnboarding(): Promise<CompleteResult> {
       }
     }
 
-    // Auto-generate a starter program right after onboarding (unless the user
-    // chose to build/import their own program manually). Wrapped separately so a
-    // generation hiccup never blocks onboarding completion.
-    if (state.answers.programDelivery !== "MANUAL") {
+    // Auto-generate a starter program right after onboarding. Users who chose a
+    // manual program get an empty scaffold (their own days, no exercises) so
+    // they can add each movement themselves on /program. Wrapped separately so
+    // a generation/setup hiccup never blocks onboarding completion.
+    if (state.answers.programDelivery === "MANUAL") {
+      try {
+        await ensureManualProgram(userId);
+      } catch (manualError) {
+        console.error("ensureManualProgram failed", manualError);
+      }
+    } else {
       try {
         await generateProgramWithAi(userId);
       } catch (genError) {

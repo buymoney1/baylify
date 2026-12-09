@@ -48,7 +48,7 @@ export async function purchasePlan(
       return { ok: false, error: result.error };
     }
 
-    if (result.mode === "gateway") {
+    if (result.status === "redirect") {
       // Server-side redirect to the hosted gateway page (throws by design).
       redirect(result.redirectUrl);
     }

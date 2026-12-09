@@ -40,9 +40,9 @@ export function ProgramRegenerateButton({ quota, aiEnabled }: { quota: AiQuotaSt
           setError(null);
           setConfirmOpen(true);
         }}
-        className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-brand px-4 py-3.5 text-base font-extrabold text-on-brand shadow-md ring-2 ring-brand/30 transition hover:opacity-90 active:scale-[0.99]"
+        className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-brand/40 bg-gradient-to-l from-brand/10 to-brand-soft px-4 py-3.5 text-base font-extrabold text-brand shadow-sm transition hover:border-brand/60 hover:from-brand/15 hover:to-brand-soft active:scale-[0.99]"
       >
-
+        <Sparkles className="size-4" />
         ساخت مجدد برنامه بر اساس پروفایل فعلی
       </button>
 

@@ -156,7 +156,9 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps) {
               />
               <div className="mt-1 flex items-center justify-between gap-2">
                 <p className="text-[11px] text-muted">
-                  {cfg.merchantConfigured ? "مقدار ثبت‌شده حفظ می‌شود مگر مقدار جدید وارد کنید." : "در حالت تست نیازی به کد واقعی نیست."}
+                  {cfg.merchantConfigured
+                    ? "کد پذیرنده فعال است (پیش‌فرض یا ذخیره‌شده). برای تغییر، مقدار جدید وارد کنید."
+                    : "کد پذیرنده‌ای تنظیم نشده است؛ در حالت واقعی پرداخت کار نمی‌کند."}
                 </p>
                 {cfg.merchantConfigured ? (
                   <label className="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-rose-600">
@@ -188,6 +190,7 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps) {
             />
             <p className="mt-1 text-[11px] text-muted">
               در صورت خالی بودن از متغیر محیطی APP_URL و مسیر /payment/callback استفاده می‌شود.
+              دامنهٔ این آدرس باید همان دامنهٔ ثبت‌شده برای کد پذیرنده در زیبال باشد (مثلاً varzam.ir).
             </p>
           </div>
 

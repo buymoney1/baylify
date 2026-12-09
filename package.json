@@ -8,10 +8,10 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import tsx --test tests/unit/training-days.test.ts tests/unit/timezone.test.ts tests/unit/exercise-taxonomy.test.ts tests/unit/progression.test.ts tests/unit/training-volume.test.ts tests/unit/program-planner.test.ts tests/unit/ai-pack.test.ts",
+    "test": "node --import tsx --test tests/unit/training-days.test.ts tests/unit/timezone.test.ts tests/unit/exercise-taxonomy.test.ts tests/unit/progression.test.ts tests/unit/training-volume.test.ts tests/unit/program-planner.test.ts tests/unit/ai-pack.test.ts tests/unit/avalai-files.test.ts",
     "test:db": "node --import tsx --test tests/integration/workout-flow.test.ts",
     "test:ai": "node --import tsx --test tests/integration/ai-program.test.ts",
-    "test:all": "node --import tsx --test tests/unit/training-days.test.ts tests/unit/timezone.test.ts tests/unit/exercise-taxonomy.test.ts tests/unit/progression.test.ts tests/unit/training-volume.test.ts tests/unit/program-planner.test.ts tests/unit/ai-pack.test.ts tests/integration/workout-flow.test.ts tests/integration/ai-program.test.ts"
+    "test:all": "node --import tsx --test tests/unit/training-days.test.ts tests/unit/timezone.test.ts tests/unit/exercise-taxonomy.test.ts tests/unit/progression.test.ts tests/unit/training-volume.test.ts tests/unit/program-planner.test.ts tests/unit/ai-pack.test.ts tests/unit/avalai-files.test.ts tests/integration/workout-flow.test.ts tests/integration/ai-program.test.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",

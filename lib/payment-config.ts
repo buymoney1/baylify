@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { decryptSecret, encryptSecret, hasSecret } from "@/lib/secret-box";
+import { decryptSecret, encryptSecret } from "@/lib/secret-box";
 
 /**
  * Zibal payment gateway configuration. Stored in `SystemSetting` (key
@@ -22,10 +22,19 @@ export type ZibalConfig = {
   description: string;
 };
 
+/**
+ * Built-in real merchant used when the admin has not saved one yet. Can be
+ * overridden with the `ZIBAL_MERCHANT` environment variable without a code
+ * change. The admin UI still stores a merchant encrypted in the database; this
+ * value only acts as the initial/fallback configuration.
+ */
+export const ZIBAL_FALLBACK_MERCHANT =
+  process.env.ZIBAL_MERCHANT?.trim() || "6b16731efed4b7e73fa20c0d";
+
 export const DEFAULT_ZIBAL_CONFIG: ZibalConfig = {
-  enabled: false,
-  mode: "test",
-  merchant: "",
+  enabled: true,
+  mode: "real",
+  merchant: ZIBAL_FALLBACK_MERCHANT,
   callbackUrl: "",
   currency: "toman",
   description: "خرید اشتراک ورزام",
@@ -49,10 +58,24 @@ type StoredShape = {
   enabled?: boolean;
   mode?: ZibalMode;
   merchantEnc?: string;
+  /** True when the admin explicitly removed the merchant (disables fallback). */
+  merchantCleared?: boolean;
   callbackUrl?: string;
   currency?: CurrencyUnit;
   description?: string;
 };
+
+/** Resolve the effective merchant: stored secret → cleared → built-in fallback. */
+function resolveMerchantFromStored(s: StoredShape, stored: string): string {
+  if (stored) return stored;
+  if (s.merchantCleared === true) return "";
+  return ZIBAL_FALLBACK_MERCHANT;
+}
+
+/** True when a config row exists at all (vs. the built-in defaults). */
+function hasStoredConfig(s: StoredShape): boolean {
+  return Object.keys(s).length > 0;
+}
 
 async function readStored(): Promise<StoredShape> {
   try {
@@ -70,10 +93,15 @@ async function readStored(): Promise<StoredShape> {
 /** Full config for server-side use (includes the decrypted merchant). */
 export async function getZibalConfig(): Promise<ZibalConfig> {
   const s = await readStored();
+  const stored = hasStoredConfig(s);
   return {
-    enabled: s.enabled === true,
-    mode: s.mode === "real" ? "real" : "test",
-    merchant: decryptSecret(s.merchantEnc),
+    enabled: stored ? s.enabled === true : DEFAULT_ZIBAL_CONFIG.enabled,
+    mode: stored
+      ? s.mode === "real"
+        ? "real"
+        : "test"
+      : DEFAULT_ZIBAL_CONFIG.mode,
+    merchant: resolveMerchantFromStored(s, decryptSecret(s.merchantEnc)),
     callbackUrl: typeof s.callbackUrl === "string" ? s.callbackUrl : "",
     currency: s.currency === "rial" ? "rial" : "toman",
     description:
@@ -86,14 +114,17 @@ export async function getZibalConfig(): Promise<ZibalConfig> {
 /** Admin-safe view: never includes the raw merchant. */
 export async function getZibalAdminView(): Promise<ZibalAdminView> {
   const s = await readStored();
-  const merchant = decryptSecret(s.merchantEnc);
-  const hint = merchant
-    ? `••••${merchant.slice(-3)}`
-    : "";
+  const stored = hasStoredConfig(s);
+  const merchant = resolveMerchantFromStored(s, decryptSecret(s.merchantEnc));
+  const hint = merchant ? `••••${merchant.slice(-3)}` : "";
   return {
-    enabled: s.enabled === true,
-    mode: s.mode === "real" ? "real" : "test",
-    merchantConfigured: hasSecret(s.merchantEnc) || Boolean(merchant),
+    enabled: stored ? s.enabled === true : DEFAULT_ZIBAL_CONFIG.enabled,
+    mode: stored
+      ? s.mode === "real"
+        ? "real"
+        : "test"
+      : DEFAULT_ZIBAL_CONFIG.mode,
+    merchantConfigured: Boolean(merchant),
     merchantHint: hint,
     callbackUrl: typeof s.callbackUrl === "string" ? s.callbackUrl : "",
     currency: s.currency === "rial" ? "rial" : "toman",
@@ -125,15 +156,20 @@ export type SaveZibalInput = {
 export async function saveZibalConfig(input: SaveZibalInput): Promise<void> {
   const current = await readStored();
   let merchantEnc = typeof current.merchantEnc === "string" ? current.merchantEnc : "";
-  if (input.clearMerchant) merchantEnc = "";
-  else if (input.merchant && input.merchant.trim()) {
+  let merchantCleared = current.merchantCleared === true;
+  if (input.clearMerchant) {
+    merchantEnc = "";
+    merchantCleared = true;
+  } else if (input.merchant && input.merchant.trim()) {
     merchantEnc = encryptSecret(input.merchant.trim());
+    merchantCleared = false;
   }
 
   const value: StoredShape = {
     enabled: input.enabled === true,
     mode: input.mode === "real" ? "real" : "test",
     merchantEnc,
+    merchantCleared,
     callbackUrl: (input.callbackUrl ?? "").trim(),
     currency: input.currency === "rial" ? "rial" : "toman",
     description: (input.description ?? "").trim(),

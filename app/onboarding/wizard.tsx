@@ -455,16 +455,8 @@ export function OnboardingWizard({
                 <OptionCard key={o.value} icon={o.icon} title={o.label} desc={o.desc} selected={answers.goal === o.value} onClick={() => patch({ goal: o.value })} />
               ))}
             </div>
-            <div className="mt-5">
-              <Label>اهداف فرعی (اختیاری)</Label>
-              <div className="flex flex-wrap gap-2">
-                {GOAL_OPTIONS.filter((o) => o.value !== answers.goal).map((o) => (
-                  <Chip key={o.value} selected={answers.secondaryGoals?.includes(o.value) ?? false} onClick={() => patch({ secondaryGoals: toggle(answers.secondaryGoals, o.value) })}>
-                    {o.label}
-                  </Chip>
-                ))}
-              </div>
-            </div>
+
+
           </StepShell>
         )}
 
@@ -529,25 +521,10 @@ export function OnboardingWizard({
             {answers.trainedBefore ? (
               <NumberField label="چه مدت سابقه تمرین داری؟" value={answers.trainingHistoryMonths} onChange={(v) => patch({ trainingHistoryMonths: v })} placeholder="۱۲" suffix="ماه" min={0} max={600} />
             ) : null}
+
+
             <div>
-              <Label>الان چند روز در هفته تمرین می‌کنی؟</Label>
-              <div className="flex flex-wrap gap-2">
-                {[0, 1, 2, 3, 4, 5, 6].map((d) => (
-                  <Chip key={d} selected={answers.currentDaysPerWeek === d} onClick={() => patch({ currentDaysPerWeek: d })}>
-                    {d === 0 ? "تمرین نمی‌کنم" : `${faNum(d)} روز`}
-                  </Chip>
-                ))}
-              </div>
-            </div>
-            <div>
-              <Label>بیشترین مانع پیشرفتت چیه؟ (چند گزینه)</Label>
-              <div className="flex flex-wrap gap-2">
-                {OBSTACLE_OPTIONS.map((label) => (
-                  <Chip key={label} selected={answers.obstacles?.includes(label) ?? false} onClick={() => patch({ obstacles: toggle(answers.obstacles, label) })}>
-                    {label}
-                  </Chip>
-                ))}
-              </div>
+
             </div>
           </StepShell>
         )}
@@ -600,7 +577,7 @@ export function OnboardingWizard({
             <div>
               <Label>مدت هر جلسه</Label>
               <div className="flex flex-wrap gap-2">
-                {[30, 45, 60, 75, 90].map((m) => (
+                {[ 45, 60, 75, 90, 105,120].map((m) => (
                   <Chip key={m} selected={answers.sessionDurationMin === m} onClick={() => patch({ sessionDurationMin: m })}>
                     {faNum(m)} دقیقه
                   </Chip>

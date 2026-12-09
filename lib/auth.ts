@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { io } from "next/cache";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "./prisma";
 import { hashPassword, verifyPassword } from "./security";
@@ -64,6 +65,9 @@ export async function destroySession() {
 }
 
 export async function getSessionUserId() {
+  // Token expiry is compared with `Date.now()`; make sure that comparison is
+  // deferred to a real request instead of running during prerendering.
+  await io();
   const store = await cookies();
   const token = store.get(COOKIE_NAME)?.value;
   if (!token) return null;

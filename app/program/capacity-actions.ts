@@ -1,22 +1,28 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { getSessionUserId } from "@/lib/auth";
-import { getCapacityPackConfig } from "@/lib/ai-config";
-import { monthBucket, PACK_KIND } from "@/lib/ai-program";
+import { startPackCheckout } from "@/lib/payments";
 
 export type PurchasePackState = { ok: boolean; error?: string };
 
+/** Derive the public origin from the incoming request (proxy-friendly). */
+async function requestOrigin(): Promise<string> {
+  const h = await headers();
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  return host ? `${proto}://${host}` : "";
+}
+
 /**
- * Buy a small add-on AI generation "capacity pack" (extra slots for the current
- * month) without a base subscription.
+ * Buy an add-on AI generation "capacity pack" (extra slots for the current
+ * month) through the Zibal gateway. Pack credits are only written by the
+ * verified payment callback — never from this action.
  *
- * Idempotency: the client passes a stable token per purchase attempt. Pack
- * credit rows are upserted on a unique dedupeKey and the payment row carries a
- * unique `idempotencyKey`, so double-clicks / retries can never double-credit
- * or double-charge. Credits are written before the payment row so a retry after
- * a partial write still converges.
+ * The client passes a stable token per purchase attempt; it becomes part of the
+ * payment idempotency key so double-clicks / retries reuse the same gateway
+ * session instead of creating a second charge.
  */
 export async function purchaseCapacityPack(idem: string): Promise<PurchasePackState> {
   const userId = await getSessionUserId();
@@ -26,64 +32,26 @@ export async function purchaseCapacityPack(idem: string): Promise<PurchasePackSt
   if (!token) return { ok: false, error: "درخواست نامعتبر است." };
 
   try {
-    const { packSlots, packPriceToman } = await getCapacityPackConfig();
-
-    const [user, pref] = await Promise.all([
-      prisma.user.findUnique({ where: { id: userId }, select: { phone: true } }),
-      prisma.userPreference.findUnique({ where: { userId }, select: { timeZone: true } }),
-    ]);
-    const month = monthBucket(pref?.timeZone ?? null);
-    const phone = user?.phone ?? "";
-    const idempotencyKey = `ai-pack:${userId}:${token}`;
-
-    // Already completed this exact attempt → idempotent success (credits exist).
-    const existingPayment = await prisma.paymentTransaction.findUnique({
-      where: { idempotencyKey },
-      select: { id: true },
+    const result = await startPackCheckout({
+      userId,
+      idem: token,
+      origin: await requestOrigin(),
     });
-    if (existingPayment) {
-      revalidatePath("/program");
-      revalidatePath("/profile");
-      return { ok: true };
+
+    if (!result.ok) return { ok: false, error: result.error };
+
+    if (result.status === "redirect") {
+      // Throws a framework redirect — the browser goes to the hosted gateway.
+      redirect(result.redirectUrl);
     }
 
-    // Credit pack slots first (idempotent per attempt+slot).
-    for (let i = 1; i <= packSlots; i += 1) {
-      const dedupeKey = `pack:${userId}:${month}:${token}:${i}`;
-      try {
-        await prisma.aiProgramUsage.upsert({
-          where: { dedupeKey },
-          create: { userId, phone, month, kind: PACK_KIND, slot: i, model: null, dedupeKey },
-          update: {},
-        });
-      } catch {
-        // Concurrent duplicate on the same slot — the row already exists.
-      }
-    }
-
-    // Record the (mock/manual) successful payment for auditability.
-    const now = new Date();
-    try {
-      await prisma.paymentTransaction.create({
-        data: {
-          userId,
-          gateway: "MANUAL",
-          status: "SUCCESS",
-          amountToman: packPriceToman,
-          idempotencyKey,
-          referenceId: `AIPACK-${now.getTime().toString(36).toUpperCase()}`,
-          verifiedAt: now,
-          paidAt: now,
-        },
-      });
-    } catch {
-      // Duplicate idempotencyKey from a concurrent retry — ignore.
-    }
-
-    revalidatePath("/program");
-    revalidatePath("/profile");
+    // Already paid on a previous attempt; the client can simply refresh.
     return { ok: true };
   } catch (error) {
+    // `redirect()` throws a special error that must be re-thrown untouched.
+    if (typeof error === "object" && error !== null && "digest" in error) {
+      throw error;
+    }
     console.error("purchaseCapacityPack failed", error);
     return { ok: false, error: "خرید پک ظرفیت ناموفق بود. لطفاً دوباره تلاش کنید." };
   }

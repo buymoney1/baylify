@@ -24,7 +24,13 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   ];
   const allowed = nav.filter((entry) => can(ctx, entry.perm)).map((entry) => entry.href);
   // AI planner settings + billing surfaces are available to any admin.
-  allowed.push("/admin/ai-settings", "/admin/payments", "/admin/sms", "/admin/tickets");
+  allowed.push(
+    "/admin/ai-settings",
+    "/admin/payments",
+    "/admin/subscriptions",
+    "/admin/sms",
+    "/admin/tickets",
+  );
 
   return (
     <div className="min-h-dvh bg-canvas pb-16">

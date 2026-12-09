@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { requireAdmin } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import {
@@ -60,10 +61,16 @@ export async function testZibalConnection(): Promise<TestResult> {
     };
   }
 
+  const h = await headers();
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  const origin = host ? `${proto}://${host}` : "";
+
   const callbackUrl =
     cfg.callbackUrl ||
     (process.env.APP_URL ? `${process.env.APP_URL.replace(/\/+$/, "")}/payment/callback` : "") ||
-    "https://example.com/payment/callback";
+    (origin ? `${origin.replace(/\/+$/, "")}/payment/callback` : "") ||
+    "https://varzam.ir/payment/callback";
 
   const res = await zibalRequest(cfg, {
     amountToman: 1000,

@@ -77,6 +77,8 @@ export type ActiveProgram = {
   title: string;
   trainingType: string;
   splitType: string;
+  /** "MANUAL" for user-built programs, otherwise the generator/AI source. */
+  generationSource: string | null;
   sessionsPerWeek: number;
   weekNumber: number;
   totalWeeks: number;
@@ -264,6 +266,7 @@ export async function getProgramOverview(userId: string): Promise<ProgramOvervie
       title: program.title,
       trainingType: program.trainingType,
       splitType: program.splitType,
+      generationSource: program.generationSource,
       sessionsPerWeek: program.sessionsPerWeek,
       weekNumber,
       totalWeeks,

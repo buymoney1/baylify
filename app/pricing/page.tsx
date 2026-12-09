@@ -2,18 +2,23 @@ import Link from "next/link";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSessionUserId } from "@/lib/auth";
+import { getCapacityPackConfig } from "@/lib/ai-config";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { PricingPlans } from "./plan-cards";
+import { PricingCapacityPack } from "./capacity-pack";
 
 export const instant = false;
 
 export default async function PricingPage() {
   const userId = await getSessionUserId();
-  const plans = await prisma.subscriptionPlan.findMany({
-    where: { isActive: true },
-    orderBy: { sortOrder: "asc" },
-    select: { code: true, title: true, priceToman: true, durationDays: true, features: true },
-  });
+  const [plans, packConfig] = await Promise.all([
+    prisma.subscriptionPlan.findMany({
+      where: { isActive: true },
+      orderBy: { sortOrder: "asc" },
+      select: { code: true, title: true, priceToman: true, durationDays: true, features: true },
+    }),
+    getCapacityPackConfig(),
+  ]);
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:py-12">
@@ -39,6 +44,12 @@ export default async function PricingPage() {
 
       <PricingPlans plans={plans} />
 
+      <PricingCapacityPack
+        packSlots={packConfig.packSlots}
+        packPriceToman={packConfig.packPriceToman}
+        signedIn={Boolean(userId)}
+      />
+
       {!userId ? (
         <p className="mt-6 text-center text-sm text-muted">
           برای خرید ابتدا{" "}
@@ -50,8 +61,8 @@ export default async function PricingPage() {
       ) : null}
 
       <p className="mx-auto mt-8 max-w-xl text-center text-[11px] leading-6 text-muted">
-        پرداخت از طریق درگاه زیبال انجام می‌شود. تا زمانی که مدیر کلیدهای واقعی درگاه را فعال نکرده باشد،
-        پرداخت به‌صورت آزمایشی ثبت می‌شود تا جریان خرید و کمیسیون قابل بررسی باشد.
+        پرداخت امن از طریق درگاه زیبال انجام می‌شود. اشتراک یا پک ظرفیت فقط پس از تأیید نهایی
+        تراکنش توسط درگاه فعال می‌شود.
       </p>
     </div>
   );

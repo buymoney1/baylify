@@ -9,6 +9,7 @@ import { effectiveEquipment } from "@/lib/program-generator";
 import { generateProgramWithAi, AiQuotaError } from "@/lib/ai-program";
 import { findSubstitutes, type PoolExercise } from "@/lib/program-planner";
 import { materializeSessionExercises } from "@/lib/programs";
+import { ensureManualProgram } from "@/lib/manual-program";
 import { MUSCLE_LABELS, EQUIPMENT_LABELS } from "@/lib/exercises";
 
 /** Shared exercise-pool projection used by the substitution engine. */
@@ -45,6 +46,43 @@ export async function generateProgramAction() {
   revalidatePath("/");
   revalidatePath("/program");
   redirect("/program");
+}
+
+/**
+ * Build an empty personal-program scaffold from the onboarding answers so the
+ * user can add every movement themselves. Idempotent: an existing active
+ * program is returned instead of creating a duplicate.
+ */
+export async function createManualProgramAction() {
+  const userId = await requireUserId();
+  try {
+    await ensureManualProgram(userId);
+  } catch (error) {
+    console.error("createManualProgramAction failed", error);
+    redirect("/program?manual=error");
+  }
+  revalidatePath("/");
+  revalidatePath("/program");
+  redirect("/program?manual=created");
+}
+
+/**
+ * Start a brand new personal program from the program page. Unlike the
+ * onboarding/empty-state helper this always creates a fresh manual scaffold and
+ * archives the current active program (history is kept), then drops the user
+ * straight into customization mode so they can add their own exercises.
+ */
+export async function createPersonalProgramAction() {
+  const userId = await requireUserId();
+  try {
+    await ensureManualProgram(userId, { replaceActive: true });
+  } catch (error) {
+    console.error("createPersonalProgramAction failed", error);
+    redirect("/program?manual=error");
+  }
+  revalidatePath("/");
+  revalidatePath("/program");
+  redirect("/program?edit=1&manual=created");
 }
 
 /** Build a fresh program from the profile, archiving the old one only on success. */
@@ -397,6 +435,113 @@ export async function addExerciseToDayAction(
   });
 
   revalidatePath("/program");
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Manual (personal) program editing
+// ---------------------------------------------------------------------------
+
+export type ManualExerciseInput = {
+  programExerciseId: string;
+  sets: number;
+  repMin: number | null;
+  repMax: number | null;
+  holdSeconds: number | null;
+  restSeconds: number;
+};
+
+function clampInt(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.max(min, Math.min(max, Math.round(value)));
+}
+
+function optionalInt(value: number | null, min: number, max: number): number | null {
+  if (value == null || !Number.isFinite(value)) return null;
+  return Math.max(min, Math.min(max, Math.round(value)));
+}
+
+/** Update sets/reps/rest for a movement in the user's own program. */
+export async function updateProgramExerciseAction(
+  input: ManualExerciseInput,
+): Promise<AddExerciseResult> {
+  const userId = await getSessionUserId();
+  if (!userId) return { ok: false, error: "نشست منقضی شده است." };
+
+  const id = String(input.programExerciseId ?? "").trim();
+  const own = await prisma.programExercise.findFirst({
+    where: {
+      id,
+      workoutDay: {
+        programVersion: { program: { userId } },
+      },
+    },
+    select: { id: true },
+  });
+  if (!own) return { ok: false, error: "این حرکت در برنامهٔ شما پیدا نشد." };
+
+  let repMin = optionalInt(input.repMin, 0, 200);
+  let repMax = optionalInt(input.repMax, 0, 200);
+  if (repMin != null && repMax != null && repMin > repMax) {
+    [repMin, repMax] = [repMax, repMin];
+  }
+
+  await prisma.programExercise.update({
+    where: { id: own.id },
+    data: {
+      sets: clampInt(input.sets, 1, 20),
+      repMin,
+      repMax,
+      holdSeconds: optionalInt(input.holdSeconds, 0, 600),
+      restSeconds: clampInt(input.restSeconds, 0, 1800),
+    },
+  });
+
+  revalidatePath("/program");
+  revalidatePath("/workout");
+  return { ok: true };
+}
+
+/** Remove a movement from the user's program (never touches logged history). */
+export async function removeProgramExerciseAction(
+  programExerciseId: string,
+): Promise<AddExerciseResult> {
+  const userId = await getSessionUserId();
+  if (!userId) return { ok: false, error: "نشست منقضی شده است." };
+
+  const own = await prisma.programExercise.findFirst({
+    where: {
+      id: String(programExerciseId ?? "").trim(),
+      workoutDay: {
+        programVersion: { program: { userId } },
+      },
+    },
+    select: { id: true, workoutDayId: true, exerciseId: true },
+  });
+  if (!own) return { ok: false, error: "این حرکت در برنامهٔ شما پیدا نشد." };
+
+  // Clear the not-yet-started snapshot of this movement from PLANNED sessions so
+  // it disappears there too. In-progress/completed history is never touched.
+  const plannedSessions = await prisma.workoutSession.findMany({
+    where: { userId, workoutDayId: own.workoutDayId, status: "PLANNED" },
+    select: { id: true },
+  });
+  if (plannedSessions.length) {
+    await prisma.sessionExercise.deleteMany({
+      where: {
+        sessionId: { in: plannedSessions.map((s) => s.id) },
+        exerciseId: own.exerciseId,
+        sets: { none: { isCompleted: true } },
+      },
+    });
+  }
+
+  // ExerciseSetting has no cascade, so clear the per-exercise settings first.
+  await prisma.exerciseSetting.deleteMany({ where: { programExerciseId: own.id } });
+  await prisma.programExercise.delete({ where: { id: own.id } });
+
+  revalidatePath("/program");
+  revalidatePath("/workout");
   return { ok: true };
 }
 

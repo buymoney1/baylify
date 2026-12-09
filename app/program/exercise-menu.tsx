@@ -16,19 +16,23 @@ import {
   Loader2,
   Minus,
   MoreVertical,
+  Pencil,
   Plus,
   Scale,
   Search,
   StickyNote,
   Timer,
+  Trash2,
   X,
 } from "lucide-react";
-import { faNum } from "@/lib/format";
+import { faNum, toEnglishDigits } from "@/lib/format";
 import {
   addExerciseToDayAction,
   getExerciseHistoryAction,
+  removeProgramExerciseAction,
   saveExerciseSettingAction,
   searchExercisesAction,
+  updateProgramExerciseAction,
   type ExerciseSearchItem,
   type HistoryEntry,
 } from "./actions";
@@ -54,9 +58,24 @@ type Setting = {
   warmupSets: number;
 };
 
-type Panel = "menu" | "warmup" | "note" | "history" | "rest" | "unit";
+type Panel = "menu" | "warmup" | "note" | "history" | "rest" | "unit" | "edit";
+
+type ExerciseTargets = {
+  sets: number;
+  repMin: number | null;
+  repMax: number | null;
+  holdSeconds: number | null;
+  restSeconds: number;
+};
 
 const REST_PRESETS = [60, 90, 120, 150, 180, 240];
+
+function readNumber(raw: string): number | null {
+  const cleaned = toEnglishDigits(raw).replace(/[^0-9.-]/g, "").trim();
+  if (!cleaned) return null;
+  const value = Number(cleaned);
+  return Number.isFinite(value) ? value : null;
+}
 
 /**
  * The three-dot per-exercise settings menu shown on the program page. All
@@ -70,6 +89,9 @@ export function ExerciseMenu({
   info,
   setting: initialSetting,
   defaultRestSeconds,
+  editable = false,
+  deletable = editable,
+  targets,
 }: {
   programExerciseId: string;
   exerciseId: string;
@@ -77,6 +99,9 @@ export function ExerciseMenu({
   info: ExerciseGuideInfo;
   setting: Setting;
   defaultRestSeconds: number;
+  editable?: boolean;
+  deletable?: boolean;
+  targets: ExerciseTargets;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -87,6 +112,12 @@ export function ExerciseMenu({
   const [noteDraft, setNoteDraft] = useState(initialSetting.note ?? "");
   const [restDraft, setRestDraft] = useState<number | null>(initialSetting.restSeconds);
   const [restInput, setRestInput] = useState("");
+
+  const [setsDraft, setSetsDraft] = useState(String(targets.sets));
+  const [repMinDraft, setRepMinDraft] = useState(targets.repMin != null ? String(targets.repMin) : "");
+  const [repMaxDraft, setRepMaxDraft] = useState(targets.repMax != null ? String(targets.repMax) : "");
+  const [holdDraft, setHoldDraft] = useState(targets.holdSeconds != null ? String(targets.holdSeconds) : "");
+  const [editRestDraft, setEditRestDraft] = useState(String(targets.restSeconds));
 
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
   const [best, setBest] = useState<HistoryEntry | null>(null);
@@ -121,6 +152,42 @@ export function ExerciseMenu({
     },
     [programExerciseId, router, setting],
   );
+
+  const saveTargets = useCallback(async () => {
+    setPending(true);
+    const res = await updateProgramExerciseAction({
+      programExerciseId,
+      sets: readNumber(setsDraft) ?? targets.sets,
+      repMin: repMinDraft ? readNumber(repMinDraft) : null,
+      repMax: repMaxDraft ? readNumber(repMaxDraft) : null,
+      holdSeconds: holdDraft ? readNumber(holdDraft) : null,
+      restSeconds: readNumber(editRestDraft) ?? targets.restSeconds,
+    });
+    setPending(false);
+    if (!res.ok) {
+      toast.error(res.error ?? "ذخیرهٔ حرکت ناموفق بود.");
+      return;
+    }
+    toast.success("حرکت ذخیره شد");
+    setPanel("menu");
+    router.refresh();
+  }, [editRestDraft, holdDraft, programExerciseId, repMaxDraft, repMinDraft, router, setsDraft, targets.restSeconds, targets.sets]);
+
+  const removeExercise = useCallback(async () => {
+    if (!window.confirm("این حرکت از برنامه حذف شود؟ سوابق تمرین قبلی شما حفظ می‌شود.")) {
+      return;
+    }
+    setPending(true);
+    const res = await removeProgramExerciseAction(programExerciseId);
+    setPending(false);
+    if (!res.ok) {
+      toast.error(res.error ?? "حذف حرکت ناموفق بود.");
+      return;
+    }
+    toast.success("حرکت حذف شد");
+    setOpen(false);
+    router.refresh();
+  }, [programExerciseId, router]);
 
   useEffect(() => {
     if (panel !== "history" || history !== null) return;
@@ -234,6 +301,39 @@ export function ExerciseMenu({
                   hint={unitLabel}
                   onClick={() => setPanel("unit")}
                 />
+                {editable ? (
+                  <MenuItem
+                    icon={<Pencil className="size-4" />}
+                    title="ویرایش ست و تکرار"
+                    hint={`${faNum(targets.sets)} ست · ${targets.repMin != null && targets.repMax != null ? `${faNum(targets.repMin)}-${faNum(targets.repMax)}` : targets.holdSeconds ? `${faNum(targets.holdSeconds)} ثانیه` : "—"}`}
+                    onClick={() => {
+                      setSetsDraft(String(targets.sets));
+                      setRepMinDraft(targets.repMin != null ? String(targets.repMin) : "");
+                      setRepMaxDraft(targets.repMax != null ? String(targets.repMax) : "");
+                      setHoldDraft(targets.holdSeconds != null ? String(targets.holdSeconds) : "");
+                      setEditRestDraft(String(targets.restSeconds));
+                      setPanel("edit");
+                    }}
+                  />
+                ) : null}
+                {deletable ? (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => void removeExercise()}
+                    className="flex w-full items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-3 py-3 text-right transition hover:bg-rose-100 disabled:opacity-60 dark:border-rose-500/30 dark:bg-rose-950/30 dark:hover:bg-rose-950/50"
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-300">
+                      <Trash2 className="size-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-bold text-rose-700 dark:text-rose-300">حذف حرکت</span>
+                      <span className="mt-0.5 block text-[11px] text-rose-600/80 dark:text-rose-300/80">
+                        فقط از برنامه حذف می‌شود؛ سوابق حفظ می‌شود.
+                      </span>
+                    </span>
+                  </button>
+                ) : null}
               </div>
             </div>
           ) : null}
@@ -396,6 +496,88 @@ export function ExerciseMenu({
               >
                 {pending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
                 ذخیره زمان استراحت
+              </button>
+            </div>
+          ) : null}
+
+          {panel === "edit" ? (
+            <div className="max-h-[70vh] overflow-y-auto px-5 pb-6 pt-4">
+              <p className="text-sm leading-6 text-muted">
+                ست، تکرار و استراحت این حرکت را برای برنامهٔ شخصی خودت تنظیم کن.
+              </p>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-bold text-ink">تعداد ست</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={20}
+                    value={setsDraft}
+                    onChange={(e) => setSetsDraft(e.target.value)}
+                    className="tnum w-full rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-sm text-ink outline-none focus:border-brand"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-bold text-ink">استراحت (ثانیه)</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={1800}
+                    value={editRestDraft}
+                    onChange={(e) => setEditRestDraft(e.target.value)}
+                    className="tnum w-full rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-sm text-ink outline-none focus:border-brand"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-bold text-ink">حداقل تکرار</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={200}
+                    value={repMinDraft}
+                    onChange={(e) => setRepMinDraft(e.target.value)}
+                    placeholder="۸"
+                    className="tnum w-full rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-sm text-ink outline-none focus:border-brand"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-bold text-ink">حداکثر تکرار</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={200}
+                    value={repMaxDraft}
+                    onChange={(e) => setRepMaxDraft(e.target.value)}
+                    placeholder="۱۲"
+                    className="tnum w-full rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-sm text-ink outline-none focus:border-brand"
+                  />
+                </label>
+                <label className="col-span-2 block">
+                  <span className="mb-1 block text-xs font-bold text-ink">نگه‌داشتن (ثانیه) — اختیاری</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={600}
+                    value={holdDraft}
+                    onChange={(e) => setHoldDraft(e.target.value)}
+                    placeholder="برای حرکات ایزومتریک مثل پلانک"
+                    className="tnum w-full rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-sm text-ink outline-none focus:border-brand"
+                  />
+                </label>
+              </div>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => void saveTargets()}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-brand py-3 text-sm font-bold text-on-brand transition hover:opacity-90 disabled:opacity-60"
+              >
+                {pending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+                ذخیرهٔ حرکت
               </button>
             </div>
           ) : null}
@@ -597,10 +779,20 @@ function GuideModal({ info, onClose }: { info: ExerciseGuideInfo; onClose: () =>
 }
 
 /** Top-of-page menu to add a new exercise to one of the program's days. */
-export function AddExerciseMenu({ days }: { days: { id: string; label: string }[] }) {
+export function AddExerciseMenu({
+  days,
+  defaultDayId,
+  variant = "icon",
+  label,
+}: {
+  days: { id: string; label: string }[];
+  defaultDayId?: string;
+  variant?: "icon" | "block";
+  label?: string;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [dayId, setDayId] = useState(days[0]?.id ?? "");
+  const [dayId, setDayId] = useState(defaultDayId ?? days[0]?.id ?? "");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ExerciseSearchItem[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -645,9 +837,14 @@ export function AddExerciseMenu({ days }: { days: { id: string; label: string }[
         type="button"
         onClick={() => setOpen(true)}
         aria-label="افزودن حرکت جدید"
-        className="grid size-9 place-items-center rounded-xl bg-white/15 text-on-brand transition hover:bg-white/25"
+        className={
+          variant === "block"
+            ? "inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-[11px] font-bold text-on-brand transition hover:opacity-90"
+            : "grid size-9 place-items-center rounded-xl bg-white/15 text-on-brand transition hover:bg-white/25"
+        }
       >
-        <Plus className="size-5" />
+        <Plus className={variant === "block" ? "size-3.5" : "size-5"} />
+        {variant === "block" ? label ?? "افزودن حرکت" : null}
       </button>
 
       {open ? (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useId } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Check, Loader2, Sparkles } from "lucide-react";
 import { purchasePlan, type PurchaseState } from "./actions";
@@ -14,16 +14,34 @@ type Plan = {
   features: string[];
 };
 
+/** Per-submit idempotency token (browser only; keeps double-clicks deduped). */
+function newIdem(): string {
+  return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
 function PlanCard({ plan, highlight }: { plan: Plan; highlight: boolean }) {
   const [state, formAction, pending] = useActionState<PurchaseState, FormData>(
     purchasePlan,
     null,
   );
-  const idem = useId();
+  // Generated on submit rather than on render so each purchase attempt gets a
+  // fresh idempotency key (a completed purchase must not be replayed), while
+  // double-clicks within the same form submission stay deduped.
+  const idemRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (state?.ok) toast.success("اشتراک با موفقیت فعال شد.");
-    if (state?.error) toast.error(state.error);
+    if (state?.ok) {
+      toast.success("اشتراک با موفقیت فعال شد.");
+      // Allow another purchase/renewal from this same card.
+      if (idemRef.current) idemRef.current.value = "";
+    }
+    if (state?.error) {
+      toast.error(state.error);
+      // Let the next click start a fresh payment attempt/token.
+      if (idemRef.current) idemRef.current.value = "";
+    }
   }, [state]);
 
   const months = Math.round(plan.durationDays / 30);
@@ -66,9 +84,17 @@ function PlanCard({ plan, highlight }: { plan: Plan; highlight: boolean }) {
         ))}
       </ul>
 
-      <form action={formAction} className="mt-auto">
+      <form
+        action={formAction}
+        className="mt-auto"
+        onSubmit={() => {
+          if (idemRef.current && !idemRef.current.value) {
+            idemRef.current.value = newIdem();
+          }
+        }}
+      >
         <input type="hidden" name="planCode" value={plan.code} />
-        <input type="hidden" name="idem" value={idem} />
+        <input ref={idemRef} type="hidden" name="idem" defaultValue="" />
         <button
           type="submit"
           disabled={pending}

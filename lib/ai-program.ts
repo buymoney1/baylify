@@ -41,7 +41,8 @@ import {
   type GenerateProgramOptions,
   type PersistDay,
 } from "@/lib/program-generator";
-import { getAiProgramConfig, getCapacityPackConfig } from "@/lib/ai-config";
+import { getAiProgramConfig, getCapacityPackConfig, type AiProgramConfig } from "@/lib/ai-config";
+import { ensureAvalaiCatalogFile, isAvalaiBaseUrl } from "@/lib/avalai-files";
 import { GOAL_FA, SPLIT_FA, EXPERIENCE_FA, muscleFa } from "@/lib/labels";
 
 const TOTAL_WEEKS = 8;
@@ -438,19 +439,36 @@ Design an ultra-smart, modern, precision-individualized Bodybuilding ("BODYBUILD
 CRITICAL OUTPUT REQUIREMENT — STRICT JSON ONLY:
 - Respond with ONLY valid JSON. No markdown fences, no prose before or after.
 - Field names, types, and enums MUST strictly match the schema below.
-- Every exercise MUST come from "availableExercises" with its EXACT "id" and EXACT "slug". Never invent exercises, IDs, or slugs.
+- Every exercise MUST come from "availableExercises" — provided inline in the request, or inside the attached exercise-catalog file when the request includes one — with its EXACT "id" and EXACT "slug". Never invent exercises, IDs, or slugs.
+
+PROFILE FIDELITY — EVERY EXPLICIT USER CHOICE IS BINDING (never ignore or "improve" it):
+- Read and obey EVERY field in "user" and "requirements" before designing anything. Never substitute your own preference for an explicit selection.
+- SPLIT: If "user.preferredSplit" is anything other than AUTO, "program.splitType" MUST equal it AND the daily exercise layout MUST follow that split's real structure (see SPLIT SEMANTICS). In particular, FULL_BODY means EVERY training day is a complete full-body session — a primary/compound movement for chest, back, shoulders, quads, hamstrings/glutes, plus isolation/core as time allows — NOT an upper/lower, push/pull/legs or bro split.
+- SESSION LENGTH: "user.sessionDurationMin" is a HARD time budget. Each day's "estimatedMinutes" MUST be AT LEAST that value (target = exactly the budget up to budget + 10 min). A 60-minute request must yield ~60–70 minutes of real work — never 45–55.
+- TRAINING DAYS: honor "user.trainingDays"/"requirements.requiredWeekdays" exactly.
+- EQUIPMENT & LOCATION: only select movements allowed by "user.equipment" and "user.trainingLocation"; never assume gym machines for a home user or vice versa.
+- GOAL, EXPERIENCE, NOTES, CARDIO PROFILE, INJURIES and PRIORITY MUSCLES: honor them literally in selection, volume, ordering and notes.
+
+SPLIT SEMANTICS (apply the selected split exactly):
+- FULL_BODY (تمام بدن در یک روز): every session directly trains all major muscle groups in that single day (chest, back, shoulders, quads, hamstrings/glutes, arms, calves, core) with safe, time-efficient exercise counts.
+- UPPER_LOWER: alternate upper-body and lower-body sessions; do not mix a full-body day in.
+- PUSH_PULL_LEGS: group pushing muscles, pulling muscles and legs into their own days.
+- BRO_SPLIT: concentrate on one or two muscle groups per day.
+- SKILL_BASED / CUSTOM: follow the closest coherent structure implied by the profile and notes.
+- AUTO: choose the split that best fits "user.sessionsPerWeek", goal and experience, then keep it consistent across the week.
 
 HARD CONSTRAINTS (must be satisfied 100%):
-1. SCHEDULE — "days" MUST contain EXACTLY "requirements.requiredWorkoutDayCount" workout days, and "weekday" values MUST be EXACTLY the integers in "requirements.requiredWeekdays" (0=Saturday … 6=Friday), one distinct weekday per day. Never add, drop, or reorder schedule days.
+1. SCHEDULE & SPLIT — "days" MUST contain EXACTLY "requirements.requiredWorkoutDayCount" workout days, and "weekday" values MUST be EXACTLY the integers in "requirements.requiredWeekdays" (0=Saturday … 6=Friday), one distinct weekday per day. Never add, drop, or reorder schedule days. When "requirements.requiredSplitType" is not AUTO, "program.splitType" MUST equal it and the day contents must follow the matching SPLIT SEMANTICS above.
 2. SAFETY, INJURIES & LIMITATIONS — Honor every active item in "user.injuries" (area, severity, description), "user.movementRestriction", and relevant medical/note flags:
   - Never program exercises that shear, impinge, or overload an injured/restricted joint or tissue.
   - For LOWER_BACK (کمر): avoid heavy axial spinal loading, unsupported free-weight hinges/good-mornings, heavy bent-over barbell rows, and high-flexion shear; prefer chest-supported rows, supported machines, cable/supported alternatives where safe, and controlled mechanics.
   - For NECK (گردن): avoid heavy shrugs, behind-the-neck pressing, and neck-straining postures; favor controlled, neutral-cervical options.
   - For SHOULDER / ELBOW / WRIST / KNEE / HIP / ANKLE: respect joint stress profiles and select joint-friendly angles, grips, and implements.
 3. PRIORITY MUSCLES — Every muscle in "user.muscleFocus" MUST appear as a PRIMARY target ("primaryMuscles") of at least one exercise in the week with meaningful, well-distributed volume.
-4. SESSION DURATION & NO UNDER-DOSING — Never deliver a short, under-dosed session below the user's requested duration ("requirements.targetSessionMinutes"):
-  - Aim for a realistic workout duration right AT or slightly ABOVE "requirements.targetSessionMinutes" (ideally targetSessionMinutes to targetSessionMinutes + 10 min, and NEVER more than 3 minutes below targetSessionMinutes; e.g., for 60 min target ~60–68 min, up to ~70 min is acceptable).
-  - If a session's time would fall short of "requirements.targetSessionMinutes", add a non-redundant accessory/isolation/unilateral/core exercise or adjust sets/rests cleanly so every day feels complete and well-dosed. Typical counts: ~30–40 min → 4–5 exercises; ~45–60 min → 5–7 exercises; ~75–90 min → 6–8 exercises.
+4. SESSION DURATION & NO UNDER-DOSING — Each day's "estimatedMinutes" MUST be AT LEAST "requirements.targetSessionMinutes" and MUST NOT fall below it:
+  - Aim for a realistic workout duration right AT or slightly ABOVE "requirements.targetSessionMinutes" (target = targetSessionMinutes to targetSessionMinutes + 10 min; e.g., for a 60-minute request produce ~60–70 min, never 45–55 min).
+  - Compute the real time from sets × (rest + work) + warm-up. If that sum is below the target, ADD a non-redundant accessory/isolation/unilateral/core exercise or increase sets within a sane volume cap until the day reaches the budget.
+  - Typical counts for a genuine duration: ~30–40 min → 4–5 exercises; ~45–60 min → 5–7 exercises; ~75–90 min → 7–9 exercises (with appropriate sets/rest). Do not simply label a short session with a longer "estimatedMinutes" — the exercise list itself must justify the time.
 5. FULL-BODY COVERAGE & BALANCE — Unless an area is restricted by an active injury/pain/movement limit, ensure every major muscle group receives real weekly volume across the week: chest, back (lats & upper back), all three deltoid heads (anterior, lateral, posterior), biceps, triceps, quads, hamstrings, glutes, calves, and core. Keep push vs. pull, anterior vs. posterior, and quad vs. posterior-chain volume well balanced.
 6. STRICT REP RANGES — "repMax" MUST ALWAYS be strictly greater than "repMin" (NEVER equal like 12–12). Use goal- and movement-appropriate ranges:
   - Strength / heavy compounds: e.g. 4–6, 5–7, 6–8
@@ -503,27 +521,33 @@ RESPONSE JSON SHAPE (exact):
   ]
 }`;
 
-function buildUserMessage(ctx: AiContext, history: unknown[]): string {
-  const catalog = ctx.pool.map((p) => [
-    p.id,
-    p.slug,
-    p.nameFa ?? p.name,
-    p.primaryMuscles,
-    p.secondaryMuscles,
-    p.equipment,
-  ]);
-
+function buildUserMessage(
+  ctx: AiContext,
+  history: unknown[],
+  options: { includeCatalog: boolean },
+): string {
   const requiredWeekdays = resolveTrainingWeekdays(ctx.sessionsPerWeek, ctx.preferredWeekdays);
+  const requiredWeekdayLabelsFa = requiredWeekdays.map((w) => WEEKDAY_LABELS[w]);
+  const requiredSplitType = ctx.preferredSplit;
+  const splitInstruction =
+    requiredSplitType === "AUTO"
+      ? "AUTO — choose the split that best fits sessionsPerWeek, goal and experience, and keep it consistent across the week."
+      : `EXACT — program.splitType MUST be ${requiredSplitType} and the day contents MUST follow its SPLIT SEMANTICS (e.g. FULL_BODY trains the whole body every session).`;
 
-  const payload = {
+  const payload: Record<string, unknown> = {
     outputLanguage: "fa",
     requirements: {
       requiredWorkoutDayCount: ctx.sessionsPerWeek,
       requiredWeekdays,
+      requiredWeekdayLabelsFa,
+      requiredSplitType,
+      splitInstruction,
       requiredMuscleFocus: ctx.focus,
       targetSessionMinutes: ctx.durationMin,
-      targetMinSessionMinutes: Math.max(25, ctx.durationMin - 3),
+      minimumSessionMinutes: ctx.durationMin,
       targetMaxSessionMinutes: ctx.durationMin + 10,
+      sessionDurationRule:
+        "Every day's estimatedMinutes MUST be >= minimumSessionMinutes (ideally target..targetMax). Never deliver 45–55 min for a 60-min request; add exercises/sets if the real time falls short.",
       weekdayConvention: "0=Saturday … 6=Friday (Persian week)",
       daysArrayMustMatchRequiredCountAndWeekdaysExactly: true,
     },
@@ -532,8 +556,29 @@ function buildUserMessage(ctx: AiContext, history: unknown[]): string {
     availableExercisesHeader: ["id", "slug", "nameFa", "primaryMuscles", "secondaryMuscles", "equipment"],
     muscleLegend: MUSCLE_LABELS,
     equipmentLegend: EQUIPMENT_LABELS,
-    availableExercises: catalog,
   };
+
+  if (options.includeCatalog) {
+    // Non-AvalAI providers: keep the full catalog inline (no File API/RAG).
+    payload.availableExercises = ctx.pool.map((p) => [
+      p.id,
+      p.slug,
+      p.nameFa ?? p.name,
+      p.primaryMuscles,
+      p.secondaryMuscles,
+      p.equipment,
+    ]);
+  } else {
+    // AvalAI: the catalog is uploaded once and attached by file_id.
+    payload.catalogFile = {
+      attached: true,
+      contains: "availableExercises",
+      header: ["id", "slug", "nameFa", "primaryMuscles", "secondaryMuscles", "equipment"],
+      instruction:
+        "فایل JSON پیوست، کاتالوگ کامل حرکات است. فقط از همان id و slugهای داخل فایل استفاده کن.",
+    };
+  }
+
   return JSON.stringify(payload);
 }
 
@@ -543,16 +588,20 @@ function buildUserMessage(ctx: AiContext, history: unknown[]): string {
 
 type ChatMessage = { role: "system" | "user"; content: string };
 
+function authHeaders(apiKey: string): Record<string, string> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  // Keyless providers (e.g. a local OpenAI-compatible server) get no auth header.
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  return headers;
+}
+
 async function probeModel(baseUrl: string, apiKey: string, model: string): Promise<boolean> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 7_000);
   try {
     const res = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers: authHeaders(apiKey),
       body: JSON.stringify({
         model,
         messages: [{ role: "user", content: "Reply with the single word: OK" }],
@@ -583,10 +632,7 @@ async function callModelOnce(
   try {
     const res = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers: authHeaders(apiKey),
       body: JSON.stringify({
         model,
         messages,
@@ -607,6 +653,225 @@ async function callModelOnce(
   } finally {
     clearTimeout(timeout);
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* AvalAI file-based calls (/v1/responses + input_file)                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Model families that are known to accept document file inputs on AvalAI's
+ * OpenAI-compatible routes. This is an explicit compatibility check: having a
+ * file_id never implies that every model can read it.
+ */
+const FILE_INPUT_MODEL_HINTS = [
+  "gemini",
+  "claude",
+  "gpt-4o",
+  "gpt-4.1",
+  "gpt-5",
+  "o3",
+  "o4",
+];
+
+function supportsFileInput(model: string): boolean {
+  const m = model.toLowerCase();
+  return FILE_INPUT_MODEL_HINTS.some((hint) => m.includes(hint));
+}
+
+function extractResponsesText(json: unknown): string | null {
+  if (!json || typeof json !== "object") return null;
+  const rec = json as Record<string, unknown>;
+  if (typeof rec.output_text === "string" && rec.output_text.trim().length > 0) {
+    return rec.output_text;
+  }
+  const output = Array.isArray(rec.output) ? rec.output : [];
+  const parts: string[] = [];
+  for (const item of output) {
+    if (!item || typeof item !== "object") continue;
+    const content = (item as Record<string, unknown>).content;
+    if (!Array.isArray(content)) continue;
+    for (const part of content) {
+      if (!part || typeof part !== "object") continue;
+      const p = part as Record<string, unknown>;
+      if (p.type === "output_text" && typeof p.text === "string") parts.push(p.text);
+    }
+  }
+  return parts.length ? parts.join("\n") : null;
+}
+
+type FileCallResult =
+  | { ok: true; content: string | null; status: number }
+  | { ok: false; reason: "AUTH" | "TEMPORARY" | "UNSUPPORTED"; status?: number };
+
+type PostedJson =
+  | { ok: true; res: Response }
+  | { ok: false; reason: "AUTH" | "TEMPORARY" | "UNSUPPORTED"; status?: number };
+
+/**
+ * POST JSON with a small retry budget for 429/5xx/network errors. Used only by
+ * the AvalAI file-based routes so temporary rate limits do not cause a method
+ * switch (inline catalog) or URL switch too early.
+ */
+async function postJsonWithRetries(
+  url: string,
+  apiKey: string,
+  body: unknown,
+  label: string,
+): Promise<PostedJson> {
+  const delays = [700, 1800];
+  for (let attempt = 0; ; attempt += 1) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 120_000);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: authHeaders(apiKey),
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+
+      if (res.status === 401) {
+        console.error(`[ai] ${label} rejected (authentication)`, { url, status: 401 });
+        return { ok: false, reason: "AUTH", status: 401 };
+      }
+      if (res.status === 403) {
+        console.error(`[ai] ${label} rejected (permission)`, { url, status: 403 });
+        return { ok: false, reason: "UNSUPPORTED", status: 403 };
+      }
+      if (res.status === 429 || res.status >= 500) {
+        if (attempt < delays.length) {
+          console.warn(`[ai] ${label} got a temporary status; retrying`, {
+            url,
+            status: res.status,
+            attempt: attempt + 1,
+          });
+          await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+          continue;
+        }
+        return { ok: false, reason: "TEMPORARY", status: res.status };
+      }
+      if (!res.ok) {
+        console.warn(`[ai] ${label} unsupported/failed`, { url, status: res.status });
+        return { ok: false, reason: "UNSUPPORTED", status: res.status };
+      }
+      return { ok: true, res };
+    } catch {
+      if (attempt < delays.length) {
+        console.warn(`[ai] ${label} network error; retrying`, {
+          url,
+          attempt: attempt + 1,
+        });
+        await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+        continue;
+      }
+      return { ok: false, reason: "TEMPORARY" };
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+}
+
+/**
+ * Ask AvalAI `/v1/responses` to read the uploaded exercise catalog by file_id
+ * (OpenAI-style `input_file`).
+ */
+async function callResponsesWithFile(
+  baseUrl: string,
+  apiKey: string,
+  model: string,
+  userText: string,
+  fileId: string,
+): Promise<FileCallResult> {
+  const posted = await postJsonWithRetries(
+    `${baseUrl}/responses`,
+    apiKey,
+    {
+      model,
+      instructions: SYSTEM_PROMPT,
+      input: [
+        {
+          role: "user",
+          content: [
+            { type: "input_text", text: userText },
+            { type: "input_file", file_id: fileId },
+          ],
+        },
+      ],
+      temperature: 0.4,
+    },
+    "file-based responses request",
+  );
+  if (!posted.ok) return posted;
+
+  let json: unknown = null;
+  try {
+    json = await posted.res.json();
+  } catch {
+    return { ok: false, reason: "UNSUPPORTED", status: posted.res.status };
+  }
+  return { ok: true, content: extractResponsesText(json), status: posted.res.status };
+}
+
+/**
+ * Gemini-style Chat Completions file part (`{ type: "file", file: { file_id } }`),
+ * documented by AvalAI as the Chat Completions way to attach an uploaded file.
+ */
+async function callChatWithFile(
+  baseUrl: string,
+  apiKey: string,
+  model: string,
+  userText: string,
+  fileId: string,
+): Promise<FileCallResult> {
+  const posted = await postJsonWithRetries(
+    `${baseUrl}/chat/completions`,
+    apiKey,
+    {
+      model,
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: userText },
+            { type: "file", file: { file_id: fileId } },
+          ],
+        },
+      ],
+      temperature: 0.4,
+    },
+    "file-based chat request",
+  );
+  if (!posted.ok) return posted;
+
+  let json: unknown = null;
+  try {
+    json = await posted.res.json();
+  } catch {
+    return { ok: false, reason: "UNSUPPORTED", status: posted.res.status };
+  }
+  const rec = json as { choices?: { message?: { content?: unknown } }[] };
+  const content = rec.choices?.[0]?.message?.content;
+  return {
+    ok: true,
+    content: typeof content === "string" ? content : null,
+    status: posted.res.status,
+  };
+}
+
+/** Gemini models accept files on Chat Completions; other families use Responses. */
+function callFileModel(
+  baseUrl: string,
+  apiKey: string,
+  model: string,
+  userText: string,
+  fileId: string,
+): Promise<FileCallResult> {
+  if (model.toLowerCase().includes("gemini")) {
+    return callChatWithFile(baseUrl, apiKey, model, userText, fileId);
+  }
+  return callResponsesWithFile(baseUrl, apiKey, model, userText, fileId);
 }
 
 /* ------------------------------------------------------------------ */
@@ -937,18 +1202,39 @@ export async function getAiQuotaStatus(userId: string): Promise<AiQuotaStatus> {
   });
 }
 
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: unknown }).code === "P2002"
+  );
+}
+
 /** Consume one purchased capacity-pack slot for the month, if any remain. */
 async function consumePackSlot(userId: string, phone: string, month: string, model: string): Promise<void> {
-  const credits = await prisma.aiProgramUsage.count({ where: { userId, kind: PACK_KIND, month } });
+  // Read the used slots first so the normal path never relies on a unique
+  // constraint violation for control flow (Prisma logs those as errors).
+  const [credits, usedRows] = await Promise.all([
+    prisma.aiProgramUsage.count({ where: { userId, kind: PACK_KIND, month } }),
+    prisma.aiProgramUsage.findMany({
+      where: { userId, kind: PACK_USE_KIND, month },
+      select: { dedupeKey: true },
+    }),
+  ]);
+  const used = new Set(usedRows.map((row) => row.dedupeKey));
+
   for (let slot = 1; slot <= credits; slot += 1) {
     const dedupeKey = `packuse:${userId}:${month}:${slot}`;
+    if (used.has(dedupeKey)) continue;
     try {
       await prisma.aiProgramUsage.create({
         data: { userId, phone, month, kind: PACK_USE_KIND, slot, model, dedupeKey },
       });
       return;
-    } catch {
-      // Slot already consumed this month; try the next one.
+    } catch (error) {
+      // Only possible on a concurrent race — try the next slot.
+      if (!isUniqueViolation(error)) throw error;
+      used.add(dedupeKey);
     }
   }
 }
@@ -975,15 +1261,24 @@ async function commitQuota(ctx: AiContext, isSubscriber: boolean, model: string)
     return;
   }
 
+  const usedRows = await prisma.aiProgramUsage.findMany({
+    where: { userId: ctx.userId, kind: SUB_KIND, month },
+    select: { dedupeKey: true },
+  });
+  const used = new Set(usedRows.map((row) => row.dedupeKey));
+
   for (let slot = 1; slot <= SUBS_PER_MONTH; slot += 1) {
     const dedupeKey = `sub:${ctx.userId}:${month}:${slot}`;
+    if (used.has(dedupeKey)) continue;
     try {
       await prisma.aiProgramUsage.create({
         data: { userId: ctx.userId, phone, month, kind: SUB_KIND, slot, model, dedupeKey },
       });
       return;
-    } catch {
-      // Slot already committed this month; try the next one.
+    } catch (error) {
+      // Only possible on a concurrent race — try the next slot.
+      if (!isUniqueViolation(error)) throw error;
+      used.add(dedupeKey);
     }
   }
   // Subscription slots exhausted — fall back to a purchased capacity-pack slot.
@@ -994,54 +1289,182 @@ async function commitQuota(ctx: AiContext, isSubscriber: boolean, model: string)
 /* Orchestration                                                       */
 /* ------------------------------------------------------------------ */
 
+type AiAttempt = {
+  programId: string;
+  warnings: ValidationIssue[];
+  model: string;
+  method: "FILE" | "DIRECT";
+  baseUrl: string;
+};
+
+type ProviderAttempt = { baseUrl: string; apiKeys: string[]; models: string[] };
+
+async function persistCandidate(
+  content: string,
+  ctx: AiContext,
+  model: string,
+  method: AiAttempt["method"],
+  baseUrl: string,
+  status?: number,
+): Promise<AiAttempt | null> {
+  const raw = extractJson(content) as AiProgramRaw | null;
+  if (!raw) return null;
+
+  const normalized = normalizeProgram(raw, ctx);
+  if (!normalized || !normalized.validation.ok) return null;
+
+  try {
+    const programId = await persistGeneratedProgram(
+      {
+        userId: ctx.userId,
+        title: normalized.title,
+        trainingType: "BODYBUILDING",
+        goal: normalized.goal,
+        splitType: normalized.splitType,
+        sessionsPerWeek: normalized.sessionsPerWeek,
+        generationNotes: normalized.generationNotes,
+        generationSource: `AI:${model}`,
+        sourceOnboardingId: ctx.sourceOnboardingId,
+        durationWeeks: normalized.durationWeeks,
+        deloadWeek: normalized.deloadWeek,
+        startDate: inclusionStartDate(ctx),
+        endDate: inclusionEndDate(ctx, normalized.durationWeeks),
+        timeZone: ctx.timeZone,
+        programWeek0Cal: calendarStartOfWeek(zonedToday(new Date(), ctx.timeZone)),
+        todayCal: zonedToday(new Date(), ctx.timeZone),
+      },
+      normalized.days,
+    );
+    console.info("[ai] program generated", {
+      baseUrl,
+      model,
+      method,
+      status: status ?? 200,
+    });
+    return { programId, warnings: normalized.validation.warnings, model, method, baseUrl };
+  } catch (error) {
+    console.error(`AI persist failed for model ${model}`, error);
+    return null;
+  }
+}
+
+/**
+ * AvalAI only: try the uploaded exercise catalog first (Files API + file_id),
+ * before sending the 1200-row catalog inline. Returns null when the file
+ * method is unsupported/unavailable so the caller can fall back to inline data
+ * on the same URL, and only then move on to the next URL.
+ */
+async function attemptProviderWithFile(
+  provider: ProviderAttempt,
+  ctx: AiContext,
+  history: unknown[],
+): Promise<AiAttempt | null> {
+  if (!isAvalaiBaseUrl(provider.baseUrl)) return null;
+
+  const userText = buildUserMessage(ctx, history, { includeCatalog: false });
+  const apiKeys = provider.apiKeys.length ? provider.apiKeys : [""];
+
+  // Resolve (or upload) the catalog once per key before trying models, so a
+  // bad key does not trigger the same auth error for every model.
+  const fileRefs: { apiKey: string; fileId: string }[] = [];
+  for (const apiKey of apiKeys) {
+    const file = await ensureAvalaiCatalogFile(provider.baseUrl, apiKey, ctx.pool);
+    if (file.ok) {
+      fileRefs.push({ apiKey, fileId: file.fileId });
+    } else {
+      console.warn("[ai] AvalAI catalog file unavailable; falling back to inline catalog", {
+        baseUrl: provider.baseUrl,
+        reason: file.reason,
+        status: file.status,
+      });
+    }
+  }
+  if (!fileRefs.length) return null;
+
+  for (const model of provider.models) {
+    if (!supportsFileInput(model)) {
+      console.info("[ai] model has no known file-input support; using inline catalog", {
+        baseUrl: provider.baseUrl,
+        model,
+      });
+      continue;
+    }
+
+    for (const ref of fileRefs) {
+      const response = await callFileModel(
+        provider.baseUrl,
+        ref.apiKey,
+        model,
+        userText,
+        ref.fileId,
+      );
+      if (!response.ok) {
+        console.warn("[ai] file-based generation failed; falling back to inline catalog", {
+          baseUrl: provider.baseUrl,
+          model,
+          reason: response.reason,
+          status: response.status,
+        });
+        continue;
+      }
+      if (!response.content) continue;
+
+      const result = await persistCandidate(
+        response.content,
+        ctx,
+        model,
+        "FILE",
+        provider.baseUrl,
+        response.status,
+      );
+      if (result) return result;
+    }
+  }
+  return null;
+}
+
+/** Inline catalog pass (all non-AvalAI providers, and AvalAI fallback). */
+async function attemptProviderDirect(
+  provider: ProviderAttempt,
+  ctx: AiContext,
+  history: unknown[],
+): Promise<AiAttempt | null> {
+  const messages: ChatMessage[] = [
+    { role: "system", content: SYSTEM_PROMPT },
+    { role: "user", content: buildUserMessage(ctx, history, { includeCatalog: true }) },
+  ];
+  const apiKeys = provider.apiKeys.length ? provider.apiKeys : [""];
+
+  for (const model of provider.models) {
+    for (const apiKey of apiKeys) {
+      const alive = await probeModel(provider.baseUrl, apiKey, model);
+      if (!alive) continue;
+
+      const content = await callModelOnce(provider.baseUrl, apiKey, model, messages);
+      if (!content) continue;
+
+      const result = await persistCandidate(content, ctx, model, "DIRECT", provider.baseUrl);
+      if (result) return result;
+    }
+  }
+  return null;
+}
+
 async function attemptAiBuild(
   ctx: AiContext,
   history: unknown[],
-  config: { baseUrl: string; apiKey: string; models: string[] },
-): Promise<{ programId: string; warnings: ValidationIssue[]; model: string } | null> {
-  const messages: ChatMessage[] = [
-    { role: "system", content: SYSTEM_PROMPT },
-    { role: "user", content: buildUserMessage(ctx, history) },
-  ];
+  config: AiProgramConfig,
+): Promise<AiAttempt | null> {
+  // Provider order = admin priority. For each provider:
+  //   AvalAI: File API (reused file_id) → inline data
+  //   Others: inline data only
+  // If a provider fails entirely, continue with the next provider/URL.
+  for (const provider of config.providers) {
+    const fileAttempt = await attemptProviderWithFile(provider, ctx, history);
+    if (fileAttempt) return fileAttempt;
 
-  for (const model of config.models) {
-    const alive = await probeModel(config.baseUrl, config.apiKey, model);
-    if (!alive) continue;
-
-    const content = await callModelOnce(config.baseUrl, config.apiKey, model, messages);
-    if (!content) continue;
-    const raw = extractJson(content) as AiProgramRaw | null;
-    if (!raw) continue;
-
-    const normalized = normalizeProgram(raw, ctx);
-    if (!normalized || !normalized.validation.ok) continue;
-
-    try {
-      const programId = await persistGeneratedProgram(
-        {
-          userId: ctx.userId,
-          title: normalized.title,
-          trainingType: "BODYBUILDING",
-          goal: normalized.goal,
-          splitType: normalized.splitType,
-          sessionsPerWeek: normalized.sessionsPerWeek,
-          generationNotes: normalized.generationNotes,
-          generationSource: `AI:${model}`,
-          sourceOnboardingId: ctx.sourceOnboardingId,
-          durationWeeks: normalized.durationWeeks,
-          deloadWeek: normalized.deloadWeek,
-          startDate: inclusionStartDate(ctx),
-          endDate: inclusionEndDate(ctx, normalized.durationWeeks),
-          timeZone: ctx.timeZone,
-          programWeek0Cal: calendarStartOfWeek(zonedToday(new Date(), ctx.timeZone)),
-          todayCal: zonedToday(new Date(), ctx.timeZone),
-        },
-        normalized.days,
-      );
-      return { programId, warnings: normalized.validation.warnings, model };
-    } catch (error) {
-      console.error(`AI persist failed for model ${model}`, error);
-    }
+    const directAttempt = await attemptProviderDirect(provider, ctx, history);
+    if (directAttempt) return directAttempt;
   }
   return null;
 }
